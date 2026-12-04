@@ -2,7 +2,7 @@
 
 Runs via `run_workflow(ScriptPath=..., Args=...)`.
 Args:
-  duration_minutes (number): Wall-clock budget for the session (default: 240).
+  duration_minutes (number): Wall-clock budget for this chunk (default: 240).
   mode (str): "balanced" | "explore" | "deepen" (default: "balanced").
   strategy (str): "tournament" | "standard" (default: "tournament").
     - "tournament": Target Picker -> 3 parallel Explorers (Direct Builder,
@@ -12,10 +12,20 @@ Args:
   direction (str): User's steer, option choice, or multi-item marathon agenda.
   track (str): Optional topic track slug (e.g., "global-hyperbolicity",
     "strassen"). Empty string uses the repo root layout (backward-compatible).
-  start_context (str): Optional concise summary when launched from an active chat.
+  start_context (str): Optional concise summary from an active chat or from a
+    completed Carbon High swarm escalation before resuming.
   meta_interval_minutes (number): Elapsed wall-clock interval between automatic
-    Meta-Strategist course-correction & checkpoint brief passes (default: 240).
-  max_cycles (int): Optional upper cap on number of cycles.
+    Meta-Strategist check-ins (default: 180 = 3 hours).
+  meta_interval_cycles (int): Cycle interval between automatic Meta-Strategist
+    check-ins (default: 3 cycles; whichever of cycles or minutes fires first).
+  carbon_budget_remaining (int): Remaining automatic Gemini 4 Carbon (High)
+    swarm escalations allowed in this session (default: 0 = flag only).
+  already_escalated_nodes (list[str]): Nodes already sent to Carbon High in
+    this session (prevents ping-pong re-escalation on the same impasse).
+  cycle_offset (int): Starting cycle index when resuming after Carbon escalation.
+  session_start_sha (str): Original session starting commit SHA across chunks.
+  synthesize_only (bool): If True, skip cycles and write final SESSION_BRIEF.md.
+  max_cycles (int): Optional upper cap on number of cycles in this chunk.
 """
 
 from datetime import datetime
@@ -51,8 +61,18 @@ direction = str(
 ).strip()
 start_context = str(args.get("start_context", "")).strip()
 meta_interval_minutes = max(
-    60.0, float(args.get("meta_interval_minutes", 240.0))
+    60.0, float(args.get("meta_interval_minutes", 180.0))
 )
+meta_interval_cycles = max(2, int(args.get("meta_interval_cycles", 3)))
+carbon_budget_remaining = max(0, int(args.get("carbon_budget_remaining", 0)))
+already_escalated_nodes = [
+    str(x).strip()
+    for x in (args.get("already_escalated_nodes") or [])
+    if str(x).strip()
+]
+already_escalated_lower = {x.lower() for x in already_escalated_nodes}
+cycle_offset = max(0, int(args.get("cycle_offset", 0)))
+synthesize_only = bool(args.get("synthesize_only", False))
 max_cycles = int(
     args.get("max_cycles", max(2, min(48, int(duration_minutes / 20) + 2)))
 )
@@ -139,7 +159,7 @@ def get_git_head() -> str:
     return "untracked"
 
 
-start_sha = get_git_head()
+start_sha = str(args.get("session_start_sha", "")).strip() or get_git_head()
 
 MODE_GUIDANCE = {
     "balanced": (
@@ -273,6 +293,9 @@ META_SCHEMA = {
         },
         "updated_direction": {"type": "string"},
         "rationale": {"type": "string"},
+        "escalate_to_carbon": {"type": "boolean"},
+        "carbon_node_name": {"type": "string"},
+        "carbon_prompt_brief": {"type": "string"},
         "checkpoint_brief_written": {"type": "boolean"},
     },
     "required": [
@@ -280,6 +303,9 @@ META_SCHEMA = {
         "updated_mode",
         "updated_direction",
         "rationale",
+        "escalate_to_carbon",
+        "carbon_node_name",
+        "carbon_prompt_brief",
         "checkpoint_brief_written",
     ],
 }
@@ -343,8 +369,9 @@ TOURNAMENT_ANGLES = [
 log(
     f"Starting research-cycle | track={track_label} | mode={mode} "
     f"| strategy={strategy} | budget={duration_minutes:.0f}m "
-    f"| meta_every={meta_interval_minutes:.0f}m | start_sha={start_sha} "
-    f"| max_cycles={max_cycles}"
+    f"| meta_every={meta_interval_cycles}c/{meta_interval_minutes:.0f}m "
+    f"| carbon_budget={carbon_budget_remaining} | cycle_offset={cycle_offset} "
+    f"| start_sha={start_sha} | synthesize_only={synthesize_only}"
 )
 log(f"Direction: {direction}")
 
@@ -353,10 +380,20 @@ active_direction = direction
 cycle_history = []
 meta_history = []
 consecutive_errors = 0
-stop_reason = "time_budget_reached"
-cycle = 0
+stop_reason = "synthesize_only" if synthesize_only else "time_budget_reached"
+local_cycle = 0
+cycle = cycle_offset
 last_meta_time = start_time
 cycles_since_meta = 0
+pending_carbon_escalation = None
+
+already_escalated_block = (
+    "Nodes already escalated to Gemini 4 Carbon (High) earlier in this session "
+    "(do NOT re-escalate the same node unless a fundamentally new framing changes it): "
+    + ", ".join(already_escalated_nodes)
+    if already_escalated_nodes
+    else ""
+)
 
 
 def build_standard_explorer_prompt(
@@ -380,10 +417,11 @@ SESSION PARAMETERS
 - Original user direction/agenda: {direction}
 - Time remaining in overall session: ~{max(0.0, remaining_min):.0f} minutes (do NOT pad time; close this cycle cleanly as soon as your chosen node finishes or stalls after 2-3 serious attempts).
 {active_chat_block}
+{already_escalated_block}
 SIBLING TRACKS
 {sibling_tracks_block}
 
-RECENT CYCLES TODAY
+RECENT CYCLES IN THIS CHUNK
 {recent_history_block}
 
 STRICT RULES
@@ -454,19 +492,20 @@ STRICT PARALLEL SAFETY RULES
 # ---------------------------------------------------------------------------
 # Main Research Loop
 # ---------------------------------------------------------------------------
-while True:
-    cycle += 1
+while not synthesize_only:
+    local_cycle += 1
+    cycle = cycle_offset + local_cycle
     elapsed_min = (time.time() - start_time) / 60.0
     remaining_min = (deadline - time.time()) / 60.0
 
-    if cycle > 1 and remaining_min < min_cycle_margin_min:
+    if local_cycle > 1 and remaining_min < min_cycle_margin_min:
         stop_reason = (
             f"time_budget_reached ({remaining_min:.1f}m left, reserving wrap-up)"
         )
         log(f"Stopping loop before Cycle {cycle}: {stop_reason}")
         break
 
-    if cycle > max_cycles:
+    if local_cycle > max_cycles:
         stop_reason = f"max_cycles_reached ({max_cycles})"
         log(f"Stopping loop: {stop_reason}")
         break
@@ -474,11 +513,11 @@ while True:
     recent_history_block = (
         json.dumps(cycle_history[-4:], indent=2)
         if cycle_history
-        else "None yet (this is Cycle 1)."
+        else "None yet in this chunk."
     )
     active_chat_block = (
-        f"\nActive chat handoff context:\n{start_context}\n"
-        if start_context and cycle == 1
+        f"\nHandoff context from active chat / prior Carbon specialist:\n{start_context}\n"
+        if start_context and local_cycle == 1
         else ""
     )
 
@@ -503,10 +542,11 @@ INPUTS
 - Original user direction/agenda: {direction}
 - Mode guidance: {MODE_GUIDANCE[active_mode]}
 {active_chat_block}
+{already_escalated_block}
 SIBLING TRACKS (READ-ONLY)
 {sibling_tracks_block}
 
-RECENT CYCLES TODAY
+RECENT CYCLES IN THIS CHUNK
 {recent_history_block}
 
 TASK
@@ -646,6 +686,7 @@ You have a completely fresh context window and ZERO loyalty to the Explorer(s). 
 
 {referee_mode_instructions}
 
+{already_escalated_block}
 SIBLING TRACKS (READ-ONLY)
 {sibling_tracks_block}
 
@@ -660,7 +701,7 @@ TWO-AXIS AUDIT (MANDATORY)
 3. **Mandatory Extra Checks:**
    - **Weakest-hypotheses check:** Can any hypothesis or algebraic/categorical structure be weakened or dropped?
    - **Literature organizing-notion check:** Does this technical condition secretly coincide with an established, important concept in the literature (e.g., $T_0$-ordered spaces, sobriety, stably compact locales)? Use web search if helpful.
-   - **Carbon escalation check:** Set `escalate_to_carbon: true` ONLY for genuinely tough proof bottlenecks or deep conceptual cruxes where Gemini 4 Carbon (High) would add major value, and provide a tight self-contained `carbon_prompt_brief` (<= 8 lines, zero `\\label{{}}`s).
+   - **Carbon escalation check:** Set `escalate_to_carbon: true` ONLY for genuinely tough proof bottlenecks or deep conceptual cruxes where Gemini 4 Carbon (High) would add major value (and NOT for a node already escalated to Carbon earlier in this session), and provide a tight self-contained `carbon_prompt_brief` (<= 8 lines, zero `\\label{{}}`s).
 
 STATE & GIT RATCHET ON `main` (STRICTLY SCOPED TO THIS TRACK)
 1. Append ONE tab-separated row to `{results_path}` with columns:
@@ -713,7 +754,6 @@ STATE & GIT RATCHET ON `main` (STRICTLY SCOPED TO THIS TRACK)
             break
         continue
 
-    # Belt-and-suspenders cleanup in case any temporary draft remained on disk
     for dp in draft_paths_to_clean:
         try:
             Path(dp).unlink(missing_ok=True)
@@ -747,6 +787,32 @@ STATE & GIT RATCHET ON `main` (STRICTLY SCOPED TO THIS TRACK)
         }
     )
 
+    # Check if we should pause cleanly to hand a Referee-flagged crux to Carbon High
+    remaining_after_min = (deadline - time.time()) / 60.0
+    if (
+        carbon_budget_remaining > 0
+        and referee_res["escalate_to_carbon"]
+        and carbon_brief.strip()
+        and node_title.lower() not in already_escalated_lower
+        and remaining_after_min >= max(wrapup_reserve_min + 20.0, 30.0)
+    ):
+        pending_carbon_escalation = {
+            "source": f"referee_cycle_{cycle}",
+            "node_name": node_title,
+            "crux_brief": carbon_brief.strip(),
+            "note_path": referee_res["kept_note_path"],
+            "state_path": state_path,
+            "results_path": results_path,
+            "notes_dir": notes_dir,
+            "track": track_label,
+        }
+        stop_reason = "pause_for_carbon"
+        log(
+            f"Pausing cleanly for automatic Carbon High escalation on '{node_title}' "
+            f"(remaining={remaining_after_min:.1f}m, carbon_budget={carbon_budget_remaining})"
+        )
+        break
+
     if any(
         o["status"] in ("session_complete", "blocked_on_human")
         for o in explorer_outputs
@@ -761,41 +827,46 @@ STATE & GIT RATCHET ON `main` (STRICTLY SCOPED TO THIS TRACK)
         break
 
     # -----------------------------------------------------------------------
-    # Step C: Periodic Meta-Strategist & Checkpoint Brief (every ~4h elapsed)
+    # Step C: Periodic Meta-Strategist (every 3 cycles OR every ~3h elapsed)
     # -----------------------------------------------------------------------
     since_meta_min = (time.time() - last_meta_time) / 60.0
-    remaining_after_min = (deadline - time.time()) / 60.0
-    if (
-        since_meta_min >= meta_interval_minutes
-        and cycles_since_meta >= 2
-        and remaining_after_min >= max(wrapup_reserve_min + 45.0, 60.0)
+    due_by_cycles = cycles_since_meta >= meta_interval_cycles
+    due_by_time = since_meta_min >= meta_interval_minutes and cycles_since_meta >= 2
+    if (due_by_cycles or due_by_time) and remaining_after_min >= max(
+        wrapup_reserve_min + 35.0, 50.0
     ):
-        phase(f"Meta-Strategist Checkpoint ({(time.time() - start_time) / 3600.0:.1f}h elapsed)")
-        log(
-            f"Running Meta-Strategist after {since_meta_min:.1f}m / "
-            f"{cycles_since_meta} cycles (remaining={remaining_after_min:.1f}m)"
+        phase(
+            f"Meta-Strategist Checkpoint (cycle {cycle}, "
+            f"{(time.time() - start_time) / 3600.0:.1f}h elapsed)"
         )
-        meta_prompt = f"""You are the **Meta-Strategist** zooming out at a ~{meta_interval_minutes / 60.0:.0f}-hour checkpoint during a long autonomous pure-mathematics session (track: `{track_label}`).
-Your job is to prevent strategic drift, spinning, and diminishing-return "math slop" — and to save a fresh checkpoint `{brief_path}` in case the machine ever restarts later.
+        log(
+            f"Running Meta-Strategist after {cycles_since_meta} cycles / "
+            f"{since_meta_min:.1f}m (remaining={remaining_after_min:.1f}m)"
+        )
+        meta_prompt = f"""You are the **Meta-Strategist** zooming out at a checkpoint (every ~{meta_interval_cycles} cycles / ~{meta_interval_minutes / 60.0:.1f}h) during an autonomous pure-mathematics session (track: `{track_label}`).
+Your job is to prevent strategic drift, spinning, and diminishing-return "math slop", check literature for fresh leads, decide whether to summon Gemini 4 Carbon (High) on a persistent conceptual impasse, and save a checkpoint `{brief_path}`.
 
 SESSION STATUS
-- Elapsed: {(time.time() - start_time) / 60.0:.1f}m | Remaining: {remaining_after_min:.1f}m
+- Elapsed in chunk: {(time.time() - start_time) / 60.0:.1f}m | Remaining: {remaining_after_min:.1f}m
+- Carbon High auto-escalations remaining: {carbon_budget_remaining}
 - Original user direction/agenda: {direction}
 - Current active mode: {active_mode}
 - Current active direction: {active_direction}
-- Cycles completed so far: {len(cycle_history)}
+- Cycles completed in chunk: {len(cycle_history)}
+{already_escalated_block}
 
 RECENT CYCLES
 {json.dumps(cycle_history[-6:], indent=2)}
 
 TASK
 1. Read `PROJECT_CHARTER.md`, `{state_path}`, and the tail of `{results_path}`.
-2. **Literature inspiration & positioning check:** Use web search (and consult titles/notes in `references/` if relevant) to check whether the concepts, gaps, or technical conditions from the last ~4 hours connect to established theorems, important organizing notions, or related papers in the literature — both to spark high-payoff next directions and to avoid reinventing known results.
+2. **Literature inspiration & positioning check:** Use web search (and consult titles/notes in `references/` if relevant) to check whether the concepts, gaps, or technical conditions from recent cycles connect to established theorems, important organizing notions, or related papers in the literature — both to spark high-payoff next directions and to avoid reinventing known results.
 3. Critically evaluate macro-progress:
    - `PRODUCTIVE`: Good conceptual progress; continue along the current direction (refining focus or weaving in a sharp literature lead as needed).
-   - `PIVOT_RECOMMENDED`: We have saturated the current sub-question, hit a Carbon-level crux, or started producing peripheral corollaries — pivot cleanly to the next highest-leverage item in the user's agenda / `PROJECT_CHARTER.md` or a promising literature-grounded angle (or switch to `deepen` on a `NEEDS_RECAST` node, or `explore` for a fresh conceptual bridge).
-   - `STOP_EARLY`: Every productive autonomous avenue in the user's direction is either complete or genuinely gated on a human conceptual decision / Carbon escalation; continuing would only create slop.
-4. Also write an updated **Checkpoint `{brief_path}`** (<= 100 lines, zero `\\label{{}}` tags, clearly marked `[CHECKPOINT - IN PROGRESS]`, covering Conceptual Progress, Verified Results, Open Gaps / `[ESCALATE: CARBON]`, any literature leads found, and current pivot plan) and commit ONLY `{brief_path}` on `main` using explicit path staging (retry `.git/index.lock` up to 3x, never push).
+   - `PIVOT_RECOMMENDED`: We have saturated the current sub-question, hit a stubborn crux, or started producing peripheral corollaries — pivot cleanly to the next highest-leverage item in the user's agenda / `PROJECT_CHARTER.md` or a promising literature-grounded angle (or switch to `deepen` on a `NEEDS_RECAST` node, or `explore` for a fresh conceptual bridge).
+   - `STOP_EARLY`: Every productive autonomous avenue in the user's direction is either complete or genuinely gated on a human conceptual decision; continuing would only create slop.
+4. **Carbon High escalation check:** If a deep conceptual impasse or stubborn `NEEDS_RECAST` / proof bottleneck has persisted across cycles (and was NOT already escalated earlier) AND `carbon_budget_remaining > 0`, you may set `escalate_to_carbon: true` with a sharp `carbon_node_name` and self-contained `carbon_prompt_brief` (<= 8 lines, zero `\\label{{}}`s). Otherwise set `escalate_to_carbon: false`.
+5. Also write an updated **Checkpoint `{brief_path}`** (<= 100 lines, zero `\\label{{}}` tags, clearly marked `[CHECKPOINT - IN PROGRESS]`, covering Conceptual Progress, Verified Results, Open Gaps / `[ESCALATE: CARBON]`, literature leads found, and current pivot plan) and commit ONLY `{brief_path}` on `main` using explicit path staging (retry `.git/index.lock` up to 3x, never push).
 """
         try:
             meta_res = await agent(
@@ -815,14 +886,39 @@ TASK
             log(
                 f"Meta-Strategist verdict={meta_res['health_assessment']} "
                 f"| next_mode={meta_res['updated_mode']} "
+                f"| carbon={meta_res['escalate_to_carbon']} "
                 f"| rationale={meta_res['rationale']}"
             )
             if meta_res["health_assessment"] == "STOP_EARLY":
                 stop_reason = f"meta_strategist_stop_early ({meta_res['rationale']})"
-                log(f"Stopping marathon cleanly: {stop_reason}")
+                log(f"Stopping session cleanly: {stop_reason}")
                 break
             active_mode = meta_res["updated_mode"]
             active_direction = meta_res["updated_direction"]
+
+            meta_node = meta_res["carbon_node_name"].strip() or "Meta-Strategist Conceptual Crux"
+            if (
+                carbon_budget_remaining > 0
+                and meta_res["escalate_to_carbon"]
+                and meta_res["carbon_prompt_brief"].strip()
+                and meta_node.lower() not in already_escalated_lower
+                and (deadline - time.time()) / 60.0 >= max(wrapup_reserve_min + 20.0, 30.0)
+            ):
+                pending_carbon_escalation = {
+                    "source": f"meta_strategist_cycle_{cycle}",
+                    "node_name": meta_node,
+                    "crux_brief": meta_res["carbon_prompt_brief"].strip(),
+                    "note_path": state_path,
+                    "state_path": state_path,
+                    "results_path": results_path,
+                    "notes_dir": notes_dir,
+                    "track": track_label,
+                }
+                stop_reason = "pause_for_carbon"
+                log(
+                    f"Meta-Strategist requested Carbon High escalation on '{meta_node}'"
+                )
+                break
         except Exception as exc:
             log(f"Meta-Strategist failed (continuing run): {exc}")
             last_meta_time = time.time()
@@ -830,14 +926,40 @@ TASK
 
 
 # ---------------------------------------------------------------------------
-# Final Phase: Fresh-Context Synthesizer -> 1-Page SESSION_BRIEF.md
+# Handback: Either Pause Cleanly for Carbon High OR Write Final SESSION_BRIEF
 # ---------------------------------------------------------------------------
-phase(f"Final Synthesis: Session Brief ({track_label})")
 total_elapsed_min = (time.time() - start_time) / 60.0
+remaining_final_min = max(0.0, (deadline - time.time()) / 60.0)
 end_sha = get_git_head()
-archived_brief_rel = f"{briefs_dir}/{session_stamp}_brief.md"
 
-synth_prompt = f"""You are the **Session Synthesizer** writing the final, concise end-of-session brief for the researcher.
+if pending_carbon_escalation is not None:
+    payload = {
+        "status": "pause_for_carbon",
+        "track": track_label,
+        "strategy": strategy,
+        "active_mode": active_mode,
+        "active_direction": active_direction,
+        "elapsed_minutes": round(total_elapsed_min, 1),
+        "remaining_minutes": round(remaining_final_min, 1),
+        "cycles_run_in_chunk": len(cycle_history),
+        "next_cycle_offset": cycle,
+        "session_start_sha": start_sha,
+        "end_sha": end_sha,
+        "carbon_budget_remaining": carbon_budget_remaining,
+        "already_escalated_nodes": already_escalated_nodes
+        + [pending_carbon_escalation["node_name"]],
+        "carbon_escalation": pending_carbon_escalation,
+    }
+    log(
+        f"Chunk paused for Carbon High escalation on '{pending_carbon_escalation['node_name']}' "
+        f"| remaining_minutes={payload['remaining_minutes']}"
+    )
+    print(json.dumps(payload, indent=2))
+else:
+    phase(f"Final Synthesis: Session Brief ({track_label})")
+    archived_brief_rel = f"{briefs_dir}/{session_stamp}_brief.md"
+
+    synth_prompt = f"""You are the **Session Synthesizer** writing the final, concise end-of-session brief for the researcher.
 You have a fresh context window.
 
 SESSION METADATA
@@ -848,15 +970,19 @@ SESSION METADATA
 - Archived brief path: `{archived_brief_rel}`
 - Starting mode: {mode} | Ending mode: {active_mode}
 - Original direction: {direction}
-- Elapsed time: {total_elapsed_min:.1f} minutes (budget: {duration_minutes:.0f} minutes)
+- Elapsed time in final chunk: {total_elapsed_min:.1f} minutes (chunk budget: {duration_minutes:.0f} minutes)
 - Stop reason: {stop_reason}
-- Starting commit SHA: {start_sha}
+- Session starting commit SHA: {start_sha}
 - Ending commit SHA: {end_sha}
-- Cycles completed: {len(cycle_history)}
-- Meta-Strategist checkpoints: {len(meta_history)}
+- Cycles completed in final chunk: {len(cycle_history)} (highest cycle number: {cycle})
+- Meta-Strategist checkpoints in final chunk: {len(meta_history)}
+- Nodes escalated to Carbon High during session: {json.dumps(already_escalated_nodes)}
+
+FINAL HANDOFF CONTEXT (if any)
+{start_context or "None."}
 
 META-STRATEGIST LOG
-{json.dumps(meta_history, indent=2) if meta_history else "None (short/medium session)."}
+{json.dumps(meta_history, indent=2) if meta_history else "None in this chunk."}
 
 CYCLE LOG
 {json.dumps(cycle_history, indent=2)}
@@ -869,11 +995,11 @@ TASK
    - Use descriptive theorem/concept names and clickable markdown links to files in `{notes_dir}/`.
    - Lead with high-level conceptual intuition.
 4. Required structure of `{brief_path}`:
-   - **Header:** Date, track (`{track_label}`), strategy (`{strategy}`), mode, elapsed time, cycles run, and one-line git diff command (`git diff {start_sha}..HEAD{git_diff_scope}` if tracked).
+   - **Header:** Date, track (`{track_label}`), strategy (`{strategy}`), mode, cycles run, any Carbon High escalations run, and one-line git diff command (`git diff {start_sha}..HEAD{git_diff_scope}` if tracked).
    - **1. Conceptual Progress & Organizing Notions:** What intuition sharpened, what organizing notion (new or from the literature) emerged, and what assumptions were weakened or challenged.
-   - **2. Referee-Verified Results & Counterexamples:** Strictly ONLY `VERIFIED` and `REFUTED` (counterexample) findings, with links to their short notes. Never smuggle unverified claims here.
+   - **2. Referee-Verified Results & Counterexamples:** Strictly ONLY `VERIFIED` and `REFUTED` (counterexample) findings (including any Carbon High breakthroughs), with links to their short notes. Never smuggle unverified claims here.
    - **3. Open Gaps & `NEEDS_RECAST` Items:** Exact bottlenecks or clunky characterizations needing conceptual recasting.
-   - **4. `[ESCALATE: CARBON]` Cruxes (only if any):** For each genuinely hard crux, include a compact self-contained problem statement so the researcher can hand it straight to Gemini 4 Carbon (High).
+   - **4. Remaining `[ESCALATE: CARBON]` Cruxes (only if any unresolved):** For each genuinely hard crux still open, include a compact self-contained problem statement so the researcher can hand it straight to Gemini 4 Carbon (High).
    - **5. Next Session Options (Ranked):**
      - **Option A:** ... *(recommended mode + strategy + 1-line rationale)*
      - **Option B:** ... *(recommended mode + strategy + 1-line rationale)*
@@ -881,54 +1007,56 @@ TASK
 5. If this is a git repo, commit ONLY `{brief_path}` and `{archived_brief_rel}` cleanly on `main` using explicit file paths (`git add -- "{brief_path}" "{archived_brief_rel}"` and `git commit -m "research({track_label}): session brief {today}" -- "{brief_path}" "{archived_brief_rel}"`). Retry up to 3 times with a 2-3s pause if `.git/index.lock` is temporarily busy. Never commit `.tex` or locally compiled `.pdf` files, and never push.
 """
 
-try:
-    synth_res = await agent(
-        synth_prompt,
-        schema=SYNTH_SCHEMA,
-        role=f"Session Synthesizer ({track_label})",
-    )
-    log(
-        f"Session complete | track={track_label} | strategy={strategy} "
-        f"| brief={synth_res['brief_path']} "
-        f"| carbon_escalations={synth_res['carbon_escalations_count']} "
-        f"| headline={synth_res['headline']}"
-    )
-    print(
-        json.dumps(
-            {
-                "track": track_label,
-                "strategy": strategy,
-                "elapsed_minutes": round(total_elapsed_min, 1),
-                "cycles_run": len(cycle_history),
-                "meta_checkpoints": len(meta_history),
-                "stop_reason": stop_reason,
-                "start_sha": start_sha,
-                "end_sha": end_sha,
-                "brief_path": synth_res["brief_path"],
-                "archived_brief_path": synth_res["archived_brief_path"],
-                "headline": synth_res["headline"],
-                "carbon_escalations_count": synth_res[
-                    "carbon_escalations_count"
-                ],
-            },
-            indent=2,
+    try:
+        synth_res = await agent(
+            synth_prompt,
+            schema=SYNTH_SCHEMA,
+            role=f"Session Synthesizer ({track_label})",
         )
-    )
-except Exception as exc:
-    log(f"Synthesizer failed: {exc}")
-    print(
-        json.dumps(
-            {
-                "track": track_label,
-                "strategy": strategy,
-                "elapsed_minutes": round(total_elapsed_min, 1),
-                "cycles_run": len(cycle_history),
-                "meta_checkpoints": len(meta_history),
-                "stop_reason": stop_reason,
-                "start_sha": start_sha,
-                "end_sha": end_sha,
-                "error": str(exc),
-            },
-            indent=2,
+        log(
+            f"Session complete | track={track_label} | strategy={strategy} "
+            f"| brief={synth_res['brief_path']} "
+            f"| carbon_escalations={synth_res['carbon_escalations_count']} "
+            f"| headline={synth_res['headline']}"
         )
-    )
+        print(
+            json.dumps(
+                {
+                    "status": "completed",
+                    "track": track_label,
+                    "strategy": strategy,
+                    "elapsed_minutes": round(total_elapsed_min, 1),
+                    "cycles_run": len(cycle_history),
+                    "highest_cycle": cycle,
+                    "meta_checkpoints": len(meta_history),
+                    "stop_reason": stop_reason,
+                    "start_sha": start_sha,
+                    "end_sha": end_sha,
+                    "brief_path": synth_res["brief_path"],
+                    "archived_brief_path": synth_res["archived_brief_path"],
+                    "headline": synth_res["headline"],
+                    "carbon_escalations_count": synth_res[
+                        "carbon_escalations_count"
+                    ],
+                },
+                indent=2,
+            )
+        )
+    except Exception as exc:
+        log(f"Synthesizer failed: {exc}")
+        print(
+            json.dumps(
+                {
+                    "status": "error",
+                    "track": track_label,
+                    "strategy": strategy,
+                    "elapsed_minutes": round(total_elapsed_min, 1),
+                    "cycles_run": len(cycle_history),
+                    "stop_reason": stop_reason,
+                    "start_sha": start_sha,
+                    "end_sha": end_sha,
+                    "error": str(exc),
+                },
+                indent=2,
+            )
+        )
