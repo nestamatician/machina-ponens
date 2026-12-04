@@ -1,10 +1,10 @@
 # Machina Ponens
 
-**Machina Ponens** is an Antigravity plugin for running pure-mathematics research sessions for hours at a time (or overnight) without babysitting chats or waking up to fifty pages of dubious "math slop."
+**Machina Ponens** is an Antigravity plugin for running pure-mathematics research sessions for several hours (or overnight) in fresh-context cycles, grounded in a compact notebook (`RESEARCH_STATE.md`) and short working notes while keeping `.tex` manuscripts untouched.
 
-Instead of one long thread that drifts and talks itself into shaky proofs, it works in fresh-context cycles backed by a compact notebook (`RESEARCH_STATE.md`) while keeping your `.tex` manuscripts untouched. In **tournament mode**, three independent agents attack the same question in parallel—one proving directly, one hunting for counterexamples and edge cases, and one looking for a cleaner organizing concept (new or from the literature) and weaker hypotheses—before a fresh **adversarial referee** grades both rigor and conceptual clarity and keeps only the sharpest result. On longer runs, a **meta-strategist** steps back every ~3 hours to check the literature, prevent spinning, and steer onward (optionally calling in **Gemini 4 Carbon High** on genuinely hard cruxes), leaving you with a single one-page `SESSION_BRIEF.md`.
+In **tournament mode**, three independent agents attack the same question in parallel—one proving directly, one hunting for counterexamples and edge cases, and one looking for a cleaner organizing concept (new or from the literature) and weaker hypotheses—before a fresh **adversarial referee** grades both rigor and conceptual clarity and keeps only the sharpest result. On longer runs, a **meta-strategist** steps back every ~3 hours to check the literature, prevent spinning, and steer onward (optionally calling in **Gemini 4 Carbon High** on genuinely hard cruxes), leaving a single one-page `SESSION_BRIEF.md`.
 
-**Why the name?** *Māchina pōnēns* is a play on *modus ponens* ("the way that affirms"), swapping *modus* for the feminine Latin *māchina* ("machine/device," as in *deus ex māchinā*). Happily, the participle *pōnēns* takes the same form in every gender, so the pun is even grammatically sound.
+The name plays on *modus ponens* ("the way that affirms"), replacing *modus* with the feminine Latin *māchina* ("machine/device," as in *deus ex māchinā*)—the participle *pōnēns* takes the same form across all genders.
 
 *Vibe coded with Gemini 4 Neon.*
 
