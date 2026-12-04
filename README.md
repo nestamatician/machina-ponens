@@ -1,6 +1,12 @@
 # Machina Ponens
 
-An Antigravity plugin for **low-overhead, conceptual pure-mathematics research** across multiple repositories: fresh-context daytime research cycles, two-axis adversarial refereeing (rigor × conceptual clarity), multi-track repo isolation, and 1-page daily briefs.
+**Machina Ponens** is an Antigravity plugin for running pure-mathematics research sessions over several hours (or overnight) without having to babysit agents or wake up to fifty pages of dubious "math slop."
+
+The core idea is simple: instead of letting one long chat drift, lose the plot, and talk itself into shaky proofs, Machina Ponens works in fresh-context cycles grounded in a compact living notebook (`RESEARCH_STATE.md`) and short Markdown working notes, leaving your `.tex` manuscripts untouched. In **tournament mode**, each cycle picks one focused mathematical question and sends three independent agents after it in parallel: one tries to prove or build it directly, one tries to break it with counterexamples and edge cases (including quick finite checks in Python when useful), and one steps back to hunt for a cleaner organizing concept—either a well-motivated new notion or an established one from the literature—and weaker hypotheses. A fresh **adversarial referee** then reads all three attempts, checks both rigor and conceptual clarity, discards dead ends and unnecessary machinery, and keeps only the sharpest result.
+
+On longer runs (overnight or weekend marathons), a **meta-strategist** steps back every few cycles (~3 hours) to check the literature for fresh leads, notice if a thread is spinning in place, pivot to the next promising question, or stop early when a genuine human judgment call is needed. When a really stubborn proof or conceptual impasse shows up, it can either flag it for you or automatically bring in **Gemini 4 Carbon (High)** on just that bottleneck before resuming. At the end of a session, you get a single one-page `SESSION_BRIEF.md` laying out what actually held up, what broke, and three concrete options for where to steer next.
+
+*Vibe coded with Gemini 4 Neon.*
 
 ---
 
