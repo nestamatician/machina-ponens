@@ -23,6 +23,16 @@ In **tournament mode**, three independent agents attack the same question in par
    - **Direction:** Automatically surfaces the ranked `A / B / C` options from your latest `SESSION_BRIEF.md` (or lets you type your own steer/agenda)
 4. **Review & steer:** When the run wraps up, read the 1-page `SESSION_BRIEF.md` and pick where to point the next session.
 
+### How Results and Dead Ends Are Tracked
+Instead of dumping everything into a single growing file, each project (or topic track under `auto_notes/tracks/<track>/`) tracks progress in a compact set of plain Markdown and TSV files committed cleanly on `main`:
+- **`PROJECT_CHARTER.md`** — the project's overarching mathematical vision, conventions, standard toy test cases, and a map of where existing definitions and reference papers live.
+- **`RESEARCH_STATE.md`** *(kept under ~250 lines)* — a living conceptual map and dependency blueprint listing named lemmas, conjectures, gaps, and dead ends with explicit status tags (`[VERIFIED]`, `[GAP]`, `[NEEDS_RECAST]`, `[REFUTED]`, `[ESCALATE: CARBON]`), linking out to the individual working notes.
+- **`auto_notes/`** — short, self-contained Markdown working notes (with LaTeX math, ≤ ~250 lines each), one per investigated lemma, conceptual reformulation, or counterexample, each ending with its Referee Verdict. Unmotivated dead ends (`SLOP_DISCARD`) are deleted rather than left to clutter the repo.
+- **`RESULTS.tsv`** — an append-only ledger recording every cycle's target, rigor and clarity verdicts, note path, and one-line takeaway (including refuted or discarded attempts so later cycles never retry them).
+- **`SESSION_BRIEF.md`** *(≤ 100 lines, with past briefs archived in `auto_notes/briefs/`)* — a one-page end-of-session summary of conceptual progress, verified findings, open cruxes, three ranked next options, and the exact `git diff` range for the session.
+
+Distilling settled working notes into a polished paper is deliberately left as a separate stage once the mathematics is solid.
+
 ### Adapting `rules/AGENTS.md` to Your Own Taste
 `rules/AGENTS.md` is the global research manifesto that shapes how agents prove, critique, and summarize. Right now it reflects the author's own preferences and field (locale theory, category theory, and quantum foundations; classical logic allowed by default; no Lean formalization in this loop; behind-the-scenes Python finite counterexample checks; no raw `\label{}` tags in chat). If you try this harness yourself, edit `rules/AGENTS.md`—or just tell your Antigravity agent how you like to work and ask it to rewrite `rules/AGENTS.md` to match your own field and mathematical taste.
 
