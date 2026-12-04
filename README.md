@@ -1,10 +1,10 @@
 # Machina Ponens
 
-**Machina Ponens** is an Antigravity plugin for running pure-mathematics research sessions for several hours (or overnight) in fresh-context cycles, grounded in a compact notebook (`RESEARCH_STATE.md`) and short working notes while keeping `.tex` manuscripts untouched.
+> *Māchina pōnēns* — "the machine that affirms" (from *modus ponens* and *deus ex māchinā*).
 
-In **tournament mode**, three independent agents attack the same question in parallel—one proving directly, one hunting for counterexamples and edge cases, and one looking for a cleaner organizing concept (new or from the literature) and weaker hypotheses—before a fresh **adversarial referee** grades both rigor and conceptual clarity and keeps only the sharpest result. On longer runs, a **meta-strategist** steps back every ~3 hours to check the literature, prevent spinning, and steer onward (optionally calling in **Gemini 4 Carbon High** on genuinely hard cruxes), leaving a single one-page `SESSION_BRIEF.md`.
+**Machina Ponens** is an Antigravity plugin for running pure-mathematics research sessions for several hours (or overnight) through repeated, fresh-context cycles. Rather than accumulating drift in a single long chat, each cycle starts from a compact research state (`RESEARCH_STATE.md` and `RESULTS.tsv`), investigates one focused mathematical question in a short working note, passes it to a fresh **adversarial referee** that audits both rigor and conceptual clarity, and records only verified progress or sharp obstructions.
 
-The name plays on *modus ponens* ("the way that affirms"), replacing *modus* with the feminine Latin *māchina* ("machine/device," as in *deus ex māchinā*)—the participle *pōnēns* takes the same form across all genders.
+In **tournament mode**, three independent agents attack the same question in parallel—one proving directly, one hunting for counterexamples and edge cases, and one looking for a cleaner organizing concept (new or from the literature) and weaker hypotheses—before the referee compares all three and keeps only the sharpest result. On longer runs, a **meta-strategist** steps back every ~3 hours to check the literature, prevent spinning, and steer onward (optionally calling in **Gemini 4 Carbon High** on genuinely hard cruxes), leaving a single one-page `SESSION_BRIEF.md`.
 
 *Vibe coded with Gemini 4 Neon.*
 
