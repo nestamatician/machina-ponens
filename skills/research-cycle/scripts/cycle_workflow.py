@@ -790,11 +790,12 @@ RECENT CYCLES
 
 TASK
 1. Read `PROJECT_CHARTER.md`, `{state_path}`, and the tail of `{results_path}`.
-2. Critically evaluate macro-progress:
-   - `PRODUCTIVE`: Good conceptual progress; continue along the current direction (refining focus as needed).
-   - `PIVOT_RECOMMENDED`: We have saturated the current sub-question, hit a Carbon-level crux, or started producing peripheral corollaries — pivot cleanly to the next highest-leverage item in the user's agenda / `PROJECT_CHARTER.md` (or switch to `deepen` on a `NEEDS_RECAST` node, or `explore` for a fresh conceptual bridge).
+2. **Literature inspiration & positioning check:** Use web search (and consult titles/notes in `references/` if relevant) to check whether the concepts, gaps, or technical conditions from the last ~4 hours connect to established theorems, important organizing notions, or related papers in the literature — both to spark high-payoff next directions and to avoid reinventing known results.
+3. Critically evaluate macro-progress:
+   - `PRODUCTIVE`: Good conceptual progress; continue along the current direction (refining focus or weaving in a sharp literature lead as needed).
+   - `PIVOT_RECOMMENDED`: We have saturated the current sub-question, hit a Carbon-level crux, or started producing peripheral corollaries — pivot cleanly to the next highest-leverage item in the user's agenda / `PROJECT_CHARTER.md` or a promising literature-grounded angle (or switch to `deepen` on a `NEEDS_RECAST` node, or `explore` for a fresh conceptual bridge).
    - `STOP_EARLY`: Every productive autonomous avenue in the user's direction is either complete or genuinely gated on a human conceptual decision / Carbon escalation; continuing would only create slop.
-3. Also write an updated **Checkpoint `{brief_path}`** (<= 100 lines, zero `\\label{{}}` tags, clearly marked `[CHECKPOINT - IN PROGRESS]`, covering Conceptual Progress, Verified Results, Open Gaps / `[ESCALATE: CARBON]`, and current pivot plan) and commit ONLY `{brief_path}` on `main` using explicit path staging (retry `.git/index.lock` up to 3x, never push).
+4. Also write an updated **Checkpoint `{brief_path}`** (<= 100 lines, zero `\\label{{}}` tags, clearly marked `[CHECKPOINT - IN PROGRESS]`, covering Conceptual Progress, Verified Results, Open Gaps / `[ESCALATE: CARBON]`, any literature leads found, and current pivot plan) and commit ONLY `{brief_path}` on `main` using explicit path staging (retry `.git/index.lock` up to 3x, never push).
 """
         try:
             meta_res = await agent(
