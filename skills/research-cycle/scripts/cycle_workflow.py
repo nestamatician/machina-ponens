@@ -1,13 +1,20 @@
-"""Time-boxed, fresh-context pure-mathematics research workflow for Antigravity.
+"""Time-boxed, fresh-context pure-mathematics research workflow for Machina Ponens.
 
 Runs via `run_workflow(ScriptPath=..., Args=...)`.
 Args:
   duration_minutes (number): Wall-clock budget for the session (default: 240).
   mode (str): "balanced" | "explore" | "deepen" (default: "balanced").
-  direction (str): User's steer or option choice for the session.
+  strategy (str): "tournament" | "standard" (default: "tournament").
+    - "tournament": Target Picker -> 3 parallel Explorers (Direct Builder,
+      Skeptic/Counterexample Hunter, Conceptual/Literature Reframer) ->
+      Adversarial Referee Judge picks the sharpest winner & deletes drafts.
+    - "standard": 1 Explorer -> 1 Adversarial Referee per cycle.
+  direction (str): User's steer, option choice, or multi-item marathon agenda.
   track (str): Optional topic track slug (e.g., "global-hyperbolicity",
     "strassen"). Empty string uses the repo root layout (backward-compatible).
   start_context (str): Optional concise summary when launched from an active chat.
+  meta_interval_minutes (number): Elapsed wall-clock interval between automatic
+    Meta-Strategist course-correction & checkpoint brief passes (default: 240).
   max_cycles (int): Optional upper cap on number of cycles.
 """
 
@@ -27,6 +34,10 @@ mode = str(args.get("mode", "balanced")).strip().lower()
 if mode not in ("balanced", "explore", "deepen"):
     mode = "balanced"
 
+strategy = str(args.get("strategy", "tournament")).strip().lower()
+if strategy not in ("tournament", "standard"):
+    strategy = "tournament"
+
 raw_track = str(args.get("track", "")).strip().lower()
 track = re.sub(r"[^a-z0-9_-]+", "-", raw_track).strip("-_")
 if track in ("default", "root", "main"):
@@ -39,8 +50,11 @@ direction = str(
     )
 ).strip()
 start_context = str(args.get("start_context", "")).strip()
+meta_interval_minutes = max(
+    60.0, float(args.get("meta_interval_minutes", 240.0))
+)
 max_cycles = int(
-    args.get("max_cycles", max(2, min(18, int(duration_minutes / 12) + 2)))
+    args.get("max_cycles", max(2, min(48, int(duration_minutes / 20) + 2)))
 )
 
 if track:
@@ -101,9 +115,9 @@ sibling_tracks_block = (
 
 start_time = time.time()
 deadline = start_time + duration_minutes * 60.0
-wrapup_reserve_min = min(15.0, max(4.0, duration_minutes * 0.15))
+wrapup_reserve_min = min(20.0, max(5.0, duration_minutes * 0.12))
 min_cycle_margin_min = wrapup_reserve_min + (
-    5.0 if duration_minutes < 45.0 else 10.0
+    5.0 if duration_minutes < 45.0 else 12.0
 )
 
 today = datetime.now().strftime("%Y-%m-%d")
@@ -129,7 +143,7 @@ start_sha = get_git_head()
 
 MODE_GUIDANCE = {
     "balanced": (
-        "BALANCED MODE: Follow the highest-leverage next step for the session "
+        "BALANCED MODE: Follow the highest-leverage next step for the active "
         "direction, naturally blending conceptual development, targeted proving, "
         "weakest-hypothesis sharpening, and opportunistic literature/connection checks."
     ),
@@ -147,9 +161,31 @@ MODE_GUIDANCE = {
     ),
 }
 
+# ---------------------------------------------------------------------------
+# JSON Schemas
+# ---------------------------------------------------------------------------
+TARGET_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "node_name": {"type": "string"},
+        "problem_statement": {"type": "string"},
+        "relevant_files": {"type": "array", "items": {"type": "string"}},
+        "stop_session": {"type": "boolean"},
+        "stop_reason_note": {"type": "string"},
+    },
+    "required": [
+        "node_name",
+        "problem_statement",
+        "relevant_files",
+        "stop_session",
+        "stop_reason_note",
+    ],
+}
+
 EXPLORER_SCHEMA = {
     "type": "object",
     "properties": {
+        "angle": {"type": "string"},
         "node_name": {"type": "string"},
         "status": {
             "type": "string",
@@ -167,6 +203,7 @@ EXPLORER_SCHEMA = {
         "escalation_reason": {"type": "string"},
     },
     "required": [
+        "angle",
         "node_name",
         "status",
         "note_path",
@@ -180,6 +217,8 @@ EXPLORER_SCHEMA = {
 REFEREE_SCHEMA = {
     "type": "object",
     "properties": {
+        "winning_angle": {"type": "string"},
+        "kept_note_path": {"type": "string"},
         "rigor_verdict": {
             "type": "string",
             "enum": ["VERIFIED", "GAP", "REFUTED"],
@@ -206,6 +245,8 @@ REFEREE_SCHEMA = {
         "should_stop_session": {"type": "boolean"},
     },
     "required": [
+        "winning_angle",
+        "kept_note_path",
         "rigor_verdict",
         "clarity_verdict",
         "weakened_hypotheses_note",
@@ -216,6 +257,30 @@ REFEREE_SCHEMA = {
         "ratchet_action",
         "takeaway",
         "should_stop_session",
+    ],
+}
+
+META_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "health_assessment": {
+            "type": "string",
+            "enum": ["PRODUCTIVE", "PIVOT_RECOMMENDED", "STOP_EARLY"],
+        },
+        "updated_mode": {
+            "type": "string",
+            "enum": ["balanced", "explore", "deepen"],
+        },
+        "updated_direction": {"type": "string"},
+        "rationale": {"type": "string"},
+        "checkpoint_brief_written": {"type": "boolean"},
+    },
+    "required": [
+        "health_assessment",
+        "updated_mode",
+        "updated_direction",
+        "rationale",
+        "checkpoint_brief_written",
     ],
 }
 
@@ -235,17 +300,160 @@ SYNTH_SCHEMA = {
     ],
 }
 
+TOURNAMENT_ANGLES = [
+    {
+        "key": "direct",
+        "role": "Direct Builder",
+        "draft_suffix": "angle-1_direct",
+        "mission": (
+            "DIRECT BUILDER ANGLE: Construct the cleanest, most rigorous direct "
+            "proof, characterization, or construction for the target node. Keep "
+            "machinery lean and check every hypothesis explicitly."
+        ),
+    },
+    {
+        "key": "skeptic",
+        "role": "Skeptic & Counterexample Hunter",
+        "draft_suffix": "angle-2_skeptic",
+        "mission": (
+            "SKEPTIC / COUNTEREXAMPLE ANGLE: Actively try to BREAK the target "
+            "claim or find obstructions, edge cases, and necessary hypotheses. "
+            "Test degenerate/extreme cases (empty/terminal locale, 2-element "
+            "Boolean algebra, Sierpinski space, finite posets, M_2(C), etc.) and "
+            "run a tiny throwaway Python script if finite counterexamples could "
+            "falsify the conjecture quickly. If the claim resists breaking, explain "
+            "precisely *which* hypotheses prevent counterexamples."
+        ),
+    },
+    {
+        "key": "concept",
+        "role": "Conceptual & Literature Reframer",
+        "draft_suffix": "angle-3_concept",
+        "mission": (
+            "CONCEPTUAL / LITERATURE REFRAMING ANGLE: Step back and search for a "
+            "central organizing notion — either a crisp intuitive/spatial concept "
+            "OR an established, important notion from the literature (use web "
+            "search if helpful!) — that makes the target theorem transparent and "
+            "inevitable. Check whether hypotheses can be weakened and verify "
+            "genuine value-add over simpler or classical/spatial formulations."
+        ),
+    },
+]
+
 log(
     f"Starting research-cycle | track={track_label} | mode={mode} "
-    f"| budget={duration_minutes:.0f}m | start_sha={start_sha} | max_cycles={max_cycles}"
+    f"| strategy={strategy} | budget={duration_minutes:.0f}m "
+    f"| meta_every={meta_interval_minutes:.0f}m | start_sha={start_sha} "
+    f"| max_cycles={max_cycles}"
 )
 log(f"Direction: {direction}")
 
+active_mode = mode
+active_direction = direction
 cycle_history = []
+meta_history = []
 consecutive_errors = 0
 stop_reason = "time_budget_reached"
 cycle = 0
+last_meta_time = start_time
+cycles_since_meta = 0
 
+
+def build_standard_explorer_prompt(
+    cycle_num: int,
+    remaining_min: float,
+    recent_history_block: str,
+    active_chat_block: str,
+) -> str:
+    return f"""You are the **Explorer / Prover** for Cycle {cycle_num} of a pure-mathematics autonomous research session.
+You have a completely fresh context window.
+
+SESSION PARAMETERS
+- Date: {today}
+- Track: {track_label}
+- Track state file: `{state_path}`
+- Track results ledger: `{results_path}`
+- Track notes directory: `{notes_dir}/`
+- Active mode: {active_mode}
+- {MODE_GUIDANCE[active_mode]}
+- Active direction: {active_direction}
+- Original user direction/agenda: {direction}
+- Time remaining in overall session: ~{max(0.0, remaining_min):.0f} minutes (do NOT pad time; close this cycle cleanly as soon as your chosen node finishes or stalls after 2-3 serious attempts).
+{active_chat_block}
+SIBLING TRACKS
+{sibling_tracks_block}
+
+RECENT CYCLES TODAY
+{recent_history_block}
+
+STRICT RULES
+1. Read `PROJECT_CHARTER.md`, `{state_path}`, and the tail of `{results_path}` first (and consult sibling tracks' `RESEARCH_STATE.md` read-only if relevant).
+2. NEVER read massive `.tex` files wholesale — use `PROJECT_CHARTER.md`'s File Map and targeted searches or small line ranges.
+3. NEVER edit `.tex` manuscripts/drafts, and NEVER edit files belonging to other tracks. Write ONLY inside `{notes_dir}/`.
+4. Do NOT start Lean 4 formalizations.
+5. Classical mathematics is allowed by default unless `PROJECT_CHARTER.md` explicitly requires constructivity; always flag Choice, LEM, spatiality, completeness, or coherence assumptions explicitly.
+6. NEVER output raw LaTeX `\\label{{...}}` tags anywhere in notes or summaries.
+7. If testing a conjecture on finite frames, Heyting algebras, small posets, finite categories, or low-dimensional matrices can quickly catch a counterexample, you may run a tiny throwaway Python script (delete it afterward or save cleanly under `{notes_dir}/checks/`).
+8. Choose ONE focused node (or a tight bundle of 2-3 closely linked small lemmas) — especially any `NEEDS_RECAST` item or the highest-leverage open gap aligned with the active direction.
+
+MANDATORY NOTE FORMAT (write to `{notes_dir}/{today}_cycle-{cycle_num}_<short-slug>.md`, <= 250 lines)
+Start with a crisp **Conceptual Gate** (max 8 lines):
+- **Target node:** ...
+- **Organizing concept:** What intuitive/spatial notion OR established literature concept makes this tick?
+- **Genuine value-add:** What does this achieve beyond simpler or classical/spatial formulations? (If merely translating spatial topology into locales with zero change, abort and pivot!)
+- **Machinery tax & minimal hypotheses:** Is every layer of abstraction earning its keep? What is the weakest natural setting?
+
+Set `angle` to `"standard"`. Close cleanly as soon as the node reaches a solid result, a crisp counterexample/obstruction, or stalls after 2-3 genuinely distinct attempts (set `escalate_to_carbon: true` only for a genuine Carbon-level crux). Set `status` to `"session_complete"` or `"blocked_on_human"` ONLY if the entire user direction is decisively completed or blocked on human judgment.
+"""
+
+
+def build_angle_explorer_prompt(
+    cycle_num: int,
+    angle_cfg: dict,
+    target_res: dict,
+    remaining_min: float,
+    active_chat_block: str,
+) -> str:
+    draft_path = f"{notes_dir}/_draft_cycle-{cycle_num}_{angle_cfg['draft_suffix']}.md"
+    files_list = (
+        "\n".join(f"- {f}" for f in target_res["relevant_files"])
+        if target_res["relevant_files"]
+        else "- Use PROJECT_CHARTER.md File Map as needed"
+    )
+    return f"""You are **{angle_cfg['role']}** (Tournament Angle `{angle_cfg['key']}`) for Cycle {cycle_num}.
+Two other independent fresh-context mathematicians are attacking the EXACT SAME target in parallel from different angles; an Adversarial Referee Judge will compare all three drafts and keep only the single sharpest winner.
+
+YOUR SPECIFIC MISSION
+{angle_cfg['mission']}
+
+SHARED TARGET FOR CYCLE {cycle_num}
+- Node: {target_res['node_name']}
+- Problem statement:
+{target_res['problem_statement']}
+- Relevant files to inspect (targeted ranges only):
+{files_list}
+
+SESSION CONTEXT
+- Date: {today} | Track: {track_label} | Mode: {active_mode}
+- Track state (READ-ONLY during tournament fan-out!): `{state_path}`
+- Remaining session time: ~{max(0.0, remaining_min):.0f}m (do NOT pad; finish crisply once your angle yields a clear result, counterexample, reframing, or hits a real wall after 2-3 attempts).
+{active_chat_block}
+SIBLING TRACKS (READ-ONLY)
+{sibling_tracks_block}
+
+STRICT PARALLEL SAFETY RULES
+1. Write ONLY to your dedicated draft file: `{draft_path}` (<= 220 lines).
+2. Do NOT edit `{state_path}`, `{results_path}`, `{brief_path}`, any `.tex` file, or any other draft file — and do NOT run `git add` or `git commit`! (The Referee Judge handles state updates and git commits after comparing all 3 drafts.)
+3. NEVER read massive `.tex` files wholesale, NEVER start Lean formalizations, and NEVER print raw `\\label{{...}}` tags.
+4. Classical mathematics is allowed by default unless `PROJECT_CHARTER.md` explicitly requires constructivity; flag Choice, LEM, spatiality, completeness, or coherence explicitly.
+5. Start `{draft_path}` with a 6-line **Conceptual Gate** (Organizing concept [intuitive/spatial or literature], Genuine value-add, Machinery tax & minimal hypotheses), then give your sharpest mathematical development for this angle.
+6. Set `angle` to `"{angle_cfg['key']}"` and `note_path` to `"{draft_path}"`.
+"""
+
+
+# ---------------------------------------------------------------------------
+# Main Research Loop
+# ---------------------------------------------------------------------------
 while True:
     cycle += 1
     elapsed_min = (time.time() - start_time) / 60.0
@@ -275,137 +483,198 @@ while True:
     )
 
     # -----------------------------------------------------------------------
-    # Step A: Fresh-Context Explorer / Prover
+    # Step A: Exploration (Tournament 3-Way Parallel OR Standard Single)
     # -----------------------------------------------------------------------
-    phase(f"Cycle {cycle}: Explore & Prove ({track_label})")
-    log(
-        f"Cycle {cycle} starting | elapsed={elapsed_min:.1f}m | "
-        f"remaining={max(0.0, remaining_min):.1f}m"
-    )
+    cycle_strategy_used = strategy
+    explorer_outputs = []
+    draft_paths_to_clean = []
 
-    explorer_prompt = f"""You are the **Explorer / Prover** for Cycle {cycle} of a pure-mathematics autonomous research session.
-You have a completely fresh context window.
+    if strategy == "tournament":
+        phase(f"Cycle {cycle}: Target Selection ({track_label})")
+        log(
+            f"Cycle {cycle} starting (tournament) | elapsed={elapsed_min:.1f}m "
+            f"| remaining={max(0.0, remaining_min):.1f}m"
+        )
+        picker_prompt = f"""You are the **Cycle Target Picker** for Cycle {cycle} (track: `{track_label}`, mode: `{active_mode}`).
+Your job is fast and surgical: pick ONE crisp mathematical node/question that 3 parallel mathematicians (Direct Builder, Skeptic/Counterexample Hunter, Conceptual/Literature Reframer) will attack simultaneously.
 
-SESSION PARAMETERS
-- Date: {today}
-- Track: {track_label}
-- Track state file: `{state_path}`
-- Track results ledger: `{results_path}`
-- Track notes directory: `{notes_dir}/`
-- Mode: {mode}
-- {MODE_GUIDANCE[mode]}
-- Session direction: {direction}
-- Time remaining in overall session: ~{max(0.0, remaining_min):.0f} minutes (do NOT pad time; close this cycle cleanly as soon as your chosen node finishes or stalls after 2-3 serious attempts).
+INPUTS
+- Active direction: {active_direction}
+- Original user direction/agenda: {direction}
+- Mode guidance: {MODE_GUIDANCE[active_mode]}
 {active_chat_block}
-SIBLING TRACKS
+SIBLING TRACKS (READ-ONLY)
 {sibling_tracks_block}
 
 RECENT CYCLES TODAY
 {recent_history_block}
 
-STRICT RULES
-1. Read `PROJECT_CHARTER.md`, `{state_path}`, and the tail of `{results_path}` first (and consult sibling tracks' `RESEARCH_STATE.md` read-only if relevant).
-2. NEVER read massive `.tex` files wholesale — use `PROJECT_CHARTER.md`'s File Map and targeted searches or small line ranges.
-3. NEVER edit `.tex` manuscripts/drafts, and NEVER edit files belonging to other tracks. Write ONLY inside `{notes_dir}/`.
-4. Do NOT start Lean 4 formalizations.
-5. Classical mathematics is allowed by default unless `PROJECT_CHARTER.md` explicitly requires constructivity; always flag Choice, LEM, spatiality, completeness, or coherence assumptions explicitly.
-6. NEVER output raw LaTeX `\\label{{...}}` tags anywhere in notes or summaries.
-7. If testing a conjecture on finite frames, Heyting algebras, small posets, finite categories, or low-dimensional matrices can quickly catch a counterexample, you may run a tiny throwaway Python script (delete it afterward or save cleanly under `{notes_dir}/checks/`).
-8. Choose ONE focused node (or a tight bundle of 2-3 closely linked small lemmas) — especially:
-   - Any `NEEDS_RECAST` item from an earlier cycle that needs a cleaner organizing notion (intuitive/spatial OR an established concept from the literature), OR
-   - The highest-leverage open gap / conceptual question aligned with the session direction.
-
-MANDATORY NOTE FORMAT (write to `{notes_dir}/{today}_cycle-{cycle}_<short-slug>.md`, <= 250 lines)
-Start the note with a crisp **Conceptual Gate** (max 8 lines):
-- **Target node:** ...
-- **Organizing concept:** What intuitive/spatial notion OR established literature concept makes this tick?
-- **Genuine value-add:** What does this achieve beyond simpler or classical/spatial formulations? (If merely translating spatial topology into locales with zero change, abort and pivot!)
-- **Machinery tax & minimal hypotheses:** Is every layer of abstraction earning its keep? What is the weakest natural setting?
-
-Then write the mathematical development (definitions, proof, conceptual reformulation, literature check, or counterexample) clearly and rigorously with zero hand-waving.
-
-STOPPING DISCIPLINE
-- Finish cleanly as soon as the node reaches a solid result, a crisp counterexample/obstruction, or stalls after 2-3 genuinely distinct attempts (if stalled on a deep conceptual or proof crux, set `escalate_to_carbon: true` with a crisp `escalation_reason`).
-- Set `status` to `"session_complete"` ONLY if the entire user direction is decisively completed with no worthwhile follow-up left, or `"blocked_on_human"` ONLY if progress genuinely cannot continue without a human conceptual decision.
+TASK
+1. Read `PROJECT_CHARTER.md`, `{state_path}`, and the tail of `{results_path}` (DO NOT read large `.tex` files wholesale and DO NOT edit any files).
+2. Choose ONE high-leverage target node — prioritizing:
+   - Any `NEEDS_RECAST` node that needs a clean organizing concept (intuitive/spatial or from the literature), OR
+   - The highest-value open proof gap, conjecture, or conceptual question matching `{active_direction}`.
+3. Write a crisp, self-contained `problem_statement` (5-12 lines, zero `\\label{{}}` tags) with exact notation and list the 1-3 specific `relevant_files` (with approximate section names/line ranges if known) that the 3 parallel agents should consult.
+4. Set `stop_session: true` ONLY if the entire user direction/agenda is decisively completed or genuinely blocked on a human decision.
 """
+        try:
+            target_res = await agent(
+                picker_prompt,
+                schema=TARGET_SCHEMA,
+                role=f"Cycle {cycle} Target Picker ({track_label})",
+            )
+            log(f"Cycle {cycle} target selected: {target_res['node_name']}")
+        except Exception as exc:
+            consecutive_errors += 1
+            log(f"Cycle {cycle} Target Picker failed: {exc}")
+            cycle_history.append(
+                {"cycle": cycle, "error": f"Target Picker failed: {exc}"}
+            )
+            if consecutive_errors >= 2:
+                stop_reason = "two_consecutive_errors"
+                break
+            continue
 
-    try:
-        explorer_res = await agent(
-            explorer_prompt,
-            schema=EXPLORER_SCHEMA,
-            role=f"Cycle {cycle} Explorer ({track_label}/{mode})",
-        )
-        log(
-            f"Cycle {cycle} Explorer finished: node={explorer_res['node_name']} "
-            f"| status={explorer_res['status']} | note={explorer_res['note_path']}"
-        )
-    except Exception as exc:
-        consecutive_errors += 1
-        log(f"Cycle {cycle} Explorer failed: {exc}")
-        cycle_history.append(
-            {
-                "cycle": cycle,
-                "error": f"Explorer failed: {exc}",
-            }
-        )
-        if consecutive_errors >= 2:
-            stop_reason = "two_consecutive_errors"
+        if target_res["stop_session"]:
+            stop_reason = f"target_picker_stop ({target_res['stop_reason_note']})"
+            log(f"Ending loop cleanly before fan-out: {stop_reason}")
             break
-        continue
+
+        phase(f"Cycle {cycle}: 3-Angle Tournament ({track_label})")
+        draft_paths_to_clean = [
+            f"{notes_dir}/_draft_cycle-{cycle}_{a['draft_suffix']}.md"
+            for a in TOURNAMENT_ANGLES
+        ]
+        try:
+            explorer_outputs = await parallel(
+                TOURNAMENT_ANGLES,
+                lambda a: agent(
+                    build_angle_explorer_prompt(
+                        cycle, a, target_res, remaining_min, active_chat_block
+                    ),
+                    schema=EXPLORER_SCHEMA,
+                    role=f"Cycle {cycle} {a['role']}",
+                ),
+            )
+            log(
+                f"Cycle {cycle} Tournament finished all 3 angles: "
+                + ", ".join(
+                    f"{o['angle']}={o['status']}" for o in explorer_outputs
+                )
+            )
+        except Exception as exc:
+            log(
+                f"Cycle {cycle} parallel tournament hit error ({exc}); "
+                "cleaning partial drafts and falling back to Standard Explorer"
+            )
+            for dp in draft_paths_to_clean:
+                try:
+                    Path(dp).unlink(missing_ok=True)
+                except Exception:
+                    pass
+            draft_paths_to_clean = []
+            cycle_strategy_used = "standard_fallback"
+
+    if cycle_strategy_used != "tournament":
+        phase(f"Cycle {cycle}: Explore & Prove ({track_label})")
+        log(
+            f"Cycle {cycle} starting ({cycle_strategy_used}) | elapsed={elapsed_min:.1f}m "
+            f"| remaining={max(0.0, remaining_min):.1f}m"
+        )
+        try:
+            single_res = await agent(
+                build_standard_explorer_prompt(
+                    cycle, remaining_min, recent_history_block, active_chat_block
+                ),
+                schema=EXPLORER_SCHEMA,
+                role=f"Cycle {cycle} Explorer ({track_label}/{active_mode})",
+            )
+            explorer_outputs = [single_res]
+            log(
+                f"Cycle {cycle} Explorer finished: node={single_res['node_name']} "
+                f"| status={single_res['status']} | note={single_res['note_path']}"
+            )
+        except Exception as exc:
+            consecutive_errors += 1
+            log(f"Cycle {cycle} Explorer failed: {exc}")
+            cycle_history.append(
+                {"cycle": cycle, "error": f"Explorer failed: {exc}"}
+            )
+            if consecutive_errors >= 2:
+                stop_reason = "two_consecutive_errors"
+                break
+            continue
 
     # -----------------------------------------------------------------------
-    # Step B: Fresh-Context Adversarial Referee & Keep/Discard Ratchet
+    # Step B: Fresh-Context Adversarial Referee / Judge & Track-Scoped Ratchet
     # -----------------------------------------------------------------------
     phase(f"Cycle {cycle}: Adversarial Referee & Ratchet ({track_label})")
-
     commit_msg_prefix = commit_prefix.format(cycle=cycle)
+    node_title = explorer_outputs[0]["node_name"]
 
-    referee_prompt = f"""You are the **Adversarial Referee & State Ratchet** for Cycle {cycle} (track: `{track_label}`).
-You have a completely fresh context window and ZERO loyalty to the Explorer. Your job is to protect the researcher from both subtle proof errors AND "math slop" (technically true but ugly, unmotivated results).
+    if cycle_strategy_used == "tournament":
+        drafts_block = json.dumps(explorer_outputs, indent=2)
+        referee_mode_instructions = f"""TOURNAMENT JUDGE MODE (3 INDEPENDENT ANGLES)
+You have 3 competing drafts attacking `{node_title}`:
+{drafts_block}
 
-EXPLORER OUTPUT
-- Node: {explorer_res['node_name']}
-- Status: {explorer_res['status']}
-- Note path: {explorer_res['note_path']}
-- Organizing concept claimed: {explorer_res['organizing_concept']}
-- Explorer summary: {explorer_res['summary']}
-- Explorer Carbon escalation flag: {explorer_res['escalate_to_carbon']} ({explorer_res['escalation_reason']})
+YOUR JUDGING PROCEDURE
+1. Read `PROJECT_CHARTER.md`, `{state_path}`, ALL THREE draft files listed above, and ONLY the exact referenced definitions/theorems needed to verify them.
+2. Compare all three ruthlessly:
+   - Did the **Skeptic** break the claim or find a sharp counterexample / necessary hypothesis? (A verified counterexample beats a flawed proof immediately!)
+   - Did the **Conceptual/Literature Reframer** discover an organizing notion (intuitive/spatial OR an established notion from the literature) or weaken hypotheses dramatically?
+   - Did the **Direct Builder** supply a rock-solid proof that can be stated cleanly in the Reframer's organizing concept?
+3. Synthesize or select ONLY the **single sharpest winning result** and write ONE clean, self-contained final note (<= 250 lines, zero `\\label{{}}` tags) to `{notes_dir}/{today}_cycle-{cycle}_<short-slug>.md`, including a concise `## Referee Verdict` section at the bottom — UNLESS all three angles yield `SLOP_DISCARD`, in which case write NO final note.
+4. **MANDATORY CLEANUP:** Delete ALL THREE temporary draft files (`{", ".join(draft_paths_to_clean)}`) so zero draft litter remains in the repo!
+5. Set `winning_angle` to `"direct"`, `"skeptic"`, `"concept"`, `"hybrid"`, or `"none_discarded"`, and `kept_note_path` to the final kept note path (or `""` if discarded).
+"""
+    else:
+        single = explorer_outputs[0]
+        referee_mode_instructions = f"""SINGLE-EXPLORER AUDIT MODE
+Explorer output:
+{json.dumps(single, indent=2)}
+
+YOUR AUDITING PROCEDURE
+1. Read `PROJECT_CHARTER.md`, `{state_path}`, `{single['note_path']}`, and ONLY the specific referenced definitions/theorems needed to verify the claims.
+2. If `clarity_verdict == "SLOP_DISCARD"`: delete `{single['note_path']}` and set `kept_note_path = ""`.
+3. Otherwise: append a concise `## Referee Verdict` section at the bottom of `{single['note_path']}` and set `kept_note_path = "{single['note_path']}"`.
+4. Set `winning_angle` to `"standard"` (or `"none_discarded"`).
+"""
+
+    referee_prompt = f"""You are the **Adversarial Referee, Judge & State Ratchet** for Cycle {cycle} (track: `{track_label}`).
+You have a completely fresh context window and ZERO loyalty to the Explorer(s). Protect the researcher from both subtle proof gaps AND "math slop" (technically true but ugly, unmotivated characterizations).
+
+{referee_mode_instructions}
 
 SIBLING TRACKS (READ-ONLY)
 {sibling_tracks_block}
 
-READ FIRST
-Read `PROJECT_CHARTER.md`, `{state_path}`, `{explorer_res['note_path']}`, and ONLY the specific referenced definitions/theorems needed to verify the claims. NEVER read huge `.tex` files wholesale, NEVER edit `.tex` files, and NEVER edit files outside this track.
-
-TWO-AXIS AUDIT
+TWO-AXIS AUDIT (MANDATORY)
 1. **Rigor Axis (`VERIFIED` | `GAP` | `REFUTED`):**
-   - Check every step line-by-line for hidden hypotheses, unverified naturality/coherence, overstated theorem citations, and unflagged Choice/LEM/spatiality/sobriety/completeness/commutativity assumptions.
-   - Stress-test on extreme/trivial toy cases (e.g., empty/terminal locale, 2-element Boolean algebra, Sierpinski space, finite posets, $M_2(\\mathbb{{C}})$). Run a quick throwaway Python script if helpful to test finite counterexamples.
+   - Audit every step line-by-line for hidden hypotheses, unverified naturality/coherence, overstated theorem citations, and unflagged Choice/LEM/spatiality/sobriety/completeness/commutativity assumptions.
+   - Stress-test on extreme/trivial toy cases (empty/terminal locale, 2-element Boolean algebra, Sierpinski space, finite posets, $M_2(\\mathbb{{C}})$). Run a quick throwaway Python script if helpful.
 2. **Conceptual Clarity & Anti-Slop Axis (`CRISP` | `NEEDS_RECAST` | `SLOP_DISCARD`):**
    - `CRISP`: Well-motivated by an intuitive/spatial or literature organizing notion; machinery earns its keep; genuinely advances understanding.
-   - `NEEDS_RECAST`: Technically true (or promising), but stated as ugly quantifier soup or over-heavy machinery — needs a better organizing concept before building anything on top.
+   - `NEEDS_RECAST`: Technically true/promising, but stated as ugly quantifier soup or over-heavy machinery — needs a better organizing concept before building anything on top.
    - `SLOP_DISCARD`: Unmotivated technical sprawl, heavy machinery for negligible payoff, or trivial point-set-to-locale relabeling with nothing new.
 3. **Mandatory Extra Checks:**
    - **Weakest-hypotheses check:** Can any hypothesis or algebraic/categorical structure be weakened or dropped?
-   - **Literature organizing-notion check:** Does this technical condition secretly coincide with an established, important concept in the literature (e.g., $T_0$-ordered spaces, sobriety, stably compact locales, etc.)? Use web search if helpful.
+   - **Literature organizing-notion check:** Does this technical condition secretly coincide with an established, important concept in the literature (e.g., $T_0$-ordered spaces, sobriety, stably compact locales)? Use web search if helpful.
    - **Carbon escalation check:** Set `escalate_to_carbon: true` ONLY for genuinely tough proof bottlenecks or deep conceptual cruxes where Gemini 4 Carbon (High) would add major value, and provide a tight self-contained `carbon_prompt_brief` (<= 8 lines, zero `\\label{{}}`s).
 
-KEEP / DISCARD RATCHET ON `main` (STRICTLY SCOPED TO THIS TRACK)
-1. If `clarity_verdict == "SLOP_DISCARD"`:
-   - Delete `{explorer_res['note_path']}` (do NOT clutter the repo with slop) and set `ratchet_action = "discarded_and_cleaned"`.
-   - Still append ONE row to `{results_path}` recording why it was discarded so later cycles never retry it.
-2. Otherwise:
-   - Append a concise `## Referee Verdict` section to the bottom of `{explorer_res['note_path']}` (rigor verdict, clarity verdict, gaps/counterexamples, weakened-hypotheses note, literature-notion note; NO `\\label{{}}` tags).
-   - Append ONE tab-separated row to `{results_path}` with columns:
-     `date\\tcycle\\tnode\\trigor\\tclarity\\tnote_file\\ttakeaway`
-   - Update `{state_path}`:
-     - Update the Dependency Blueprint status tags (`[VERIFIED]`, `[GAP: ...]`, `[NEEDS_RECAST]`, `[REFUTED]`, `[ESCALATE: CARBON]`).
-     - Keep `{state_path}` STRICTLY <= 250 lines by unifying/pruning superseded details rather than appending blindly.
+STATE & GIT RATCHET ON `main` (STRICTLY SCOPED TO THIS TRACK)
+1. Append ONE tab-separated row to `{results_path}` with columns:
+   `date\\tcycle\\tnode\\trigor\\tclarity\\tnote_file\\ttakeaway`
+   (Record discarded/refuted outcomes too so later cycles never repeat them!)
+2. Update `{state_path}`:
+   - Update Dependency Blueprint status tags (`[VERIFIED]`, `[GAP: ...]`, `[NEEDS_RECAST]`, `[REFUTED]`, `[ESCALATE: CARBON]`).
+   - Keep `{state_path}` STRICTLY <= 250 lines by unifying/pruning superseded details.
+   - NEVER edit `.tex` files and NEVER edit other tracks' files.
 3. Git ratchet on `main` (if this workspace is a git repo):
    - Stage and commit **ONLY** this track's files ({git_scope_desc}) using explicit paths (`git add -- <explicit_files>` and `git commit -m "{commit_msg_prefix}: <short node> [<rigor>/<clarity>]" -- <explicit_files>`).
-   - NEVER use `git add -A` or `git add .` (another chat in another track may have files open!).
-   - NEVER stage `.tex` files, locally compiled `.pdf` files, or LaTeX build artifacts.
-   - If `git` fails due to a transient `.git/index.lock` held by another chat, wait 2-3 seconds and retry up to 3 times.
+   - Confirm no `_draft_cycle-*` files remain untracked or staged.
+   - NEVER use `git add -A` or `git add .`. NEVER stage `.tex`, locally built `.pdf`, or LaTeX aux files.
+   - If `git` fails due to a transient `.git/index.lock`, wait 2-3 seconds and retry up to 3 times.
    - Do NOT push and do NOT force-push.
 """
 
@@ -416,18 +685,26 @@ KEEP / DISCARD RATCHET ON `main` (STRICTLY SCOPED TO THIS TRACK)
             role=f"Cycle {cycle} Adversarial Referee ({track_label})",
         )
         consecutive_errors = 0
+        cycles_since_meta += 1
         log(
-            f"Cycle {cycle} Referee finished: rigor={referee_res['rigor_verdict']} "
+            f"Cycle {cycle} Referee finished: winner={referee_res['winning_angle']} "
+            f"| rigor={referee_res['rigor_verdict']} "
             f"| clarity={referee_res['clarity_verdict']} "
             f"| ratchet={referee_res['ratchet_action']}"
         )
     except Exception as exc:
         consecutive_errors += 1
         log(f"Cycle {cycle} Referee failed: {exc}")
+        for dp in draft_paths_to_clean:
+            try:
+                Path(dp).unlink(missing_ok=True)
+            except Exception:
+                pass
         cycle_history.append(
             {
                 "cycle": cycle,
-                "explorer": explorer_res,
+                "node": node_title,
+                "strategy": cycle_strategy_used,
                 "error": f"Referee failed: {exc}",
             }
         )
@@ -436,31 +713,45 @@ KEEP / DISCARD RATCHET ON `main` (STRICTLY SCOPED TO THIS TRACK)
             break
         continue
 
+    # Belt-and-suspenders cleanup in case any temporary draft remained on disk
+    for dp in draft_paths_to_clean:
+        try:
+            Path(dp).unlink(missing_ok=True)
+        except Exception:
+            pass
+
+    any_carbon = any(o["escalate_to_carbon"] for o in explorer_outputs) or bool(
+        referee_res["escalate_to_carbon"]
+    )
+    carbon_brief = referee_res["carbon_prompt_brief"] or next(
+        (o["escalation_reason"] for o in explorer_outputs if o["escalation_reason"]),
+        "",
+    )
     cycle_history.append(
         {
             "cycle": cycle,
-            "node": explorer_res["node_name"],
-            "explorer_status": explorer_res["status"],
-            "note_path": explorer_res["note_path"],
-            "organizing_concept": explorer_res["organizing_concept"],
+            "strategy": cycle_strategy_used,
+            "mode": active_mode,
+            "node": node_title,
+            "winning_angle": referee_res["winning_angle"],
+            "note_path": referee_res["kept_note_path"],
             "rigor_verdict": referee_res["rigor_verdict"],
             "clarity_verdict": referee_res["clarity_verdict"],
             "weakened_hypotheses_note": referee_res["weakened_hypotheses_note"],
             "literature_notion_check": referee_res["literature_notion_check"],
             "gaps_or_counterexamples": referee_res["gaps_or_counterexamples"],
-            "escalate_to_carbon": bool(
-                explorer_res["escalate_to_carbon"]
-                or referee_res["escalate_to_carbon"]
-            ),
-            "carbon_prompt_brief": referee_res["carbon_prompt_brief"]
-            or explorer_res["escalation_reason"],
+            "escalate_to_carbon": any_carbon,
+            "carbon_prompt_brief": carbon_brief,
             "ratchet_action": referee_res["ratchet_action"],
             "takeaway": referee_res["takeaway"],
         }
     )
 
-    if explorer_res["status"] in ("session_complete", "blocked_on_human"):
-        stop_reason = f"explorer_{explorer_res['status']}"
+    if any(
+        o["status"] in ("session_complete", "blocked_on_human")
+        for o in explorer_outputs
+    ):
+        stop_reason = "explorer_completed_or_blocked"
         log(f"Ending loop early: {stop_reason}")
         break
 
@@ -468,6 +759,73 @@ KEEP / DISCARD RATCHET ON `main` (STRICTLY SCOPED TO THIS TRACK)
         stop_reason = "referee_requested_stop"
         log(f"Ending loop early: {stop_reason}")
         break
+
+    # -----------------------------------------------------------------------
+    # Step C: Periodic Meta-Strategist & Checkpoint Brief (every ~4h elapsed)
+    # -----------------------------------------------------------------------
+    since_meta_min = (time.time() - last_meta_time) / 60.0
+    remaining_after_min = (deadline - time.time()) / 60.0
+    if (
+        since_meta_min >= meta_interval_minutes
+        and cycles_since_meta >= 2
+        and remaining_after_min >= max(wrapup_reserve_min + 45.0, 60.0)
+    ):
+        phase(f"Meta-Strategist Checkpoint ({(time.time() - start_time) / 3600.0:.1f}h elapsed)")
+        log(
+            f"Running Meta-Strategist after {since_meta_min:.1f}m / "
+            f"{cycles_since_meta} cycles (remaining={remaining_after_min:.1f}m)"
+        )
+        meta_prompt = f"""You are the **Meta-Strategist** zooming out at a ~{meta_interval_minutes / 60.0:.0f}-hour checkpoint during a long autonomous pure-mathematics session (track: `{track_label}`).
+Your job is to prevent strategic drift, spinning, and diminishing-return "math slop" — and to save a fresh checkpoint `{brief_path}` in case the machine ever restarts later.
+
+SESSION STATUS
+- Elapsed: {(time.time() - start_time) / 60.0:.1f}m | Remaining: {remaining_after_min:.1f}m
+- Original user direction/agenda: {direction}
+- Current active mode: {active_mode}
+- Current active direction: {active_direction}
+- Cycles completed so far: {len(cycle_history)}
+
+RECENT CYCLES
+{json.dumps(cycle_history[-6:], indent=2)}
+
+TASK
+1. Read `PROJECT_CHARTER.md`, `{state_path}`, and the tail of `{results_path}`.
+2. Critically evaluate macro-progress:
+   - `PRODUCTIVE`: Good conceptual progress; continue along the current direction (refining focus as needed).
+   - `PIVOT_RECOMMENDED`: We have saturated the current sub-question, hit a Carbon-level crux, or started producing peripheral corollaries — pivot cleanly to the next highest-leverage item in the user's agenda / `PROJECT_CHARTER.md` (or switch to `deepen` on a `NEEDS_RECAST` node, or `explore` for a fresh conceptual bridge).
+   - `STOP_EARLY`: Every productive autonomous avenue in the user's direction is either complete or genuinely gated on a human conceptual decision / Carbon escalation; continuing would only create slop.
+3. Also write an updated **Checkpoint `{brief_path}`** (<= 100 lines, zero `\\label{{}}` tags, clearly marked `[CHECKPOINT - IN PROGRESS]`, covering Conceptual Progress, Verified Results, Open Gaps / `[ESCALATE: CARBON]`, and current pivot plan) and commit ONLY `{brief_path}` on `main` using explicit path staging (retry `.git/index.lock` up to 3x, never push).
+"""
+        try:
+            meta_res = await agent(
+                meta_prompt,
+                schema=META_SCHEMA,
+                role=f"Meta-Strategist Checkpoint ({track_label})",
+            )
+            last_meta_time = time.time()
+            cycles_since_meta = 0
+            meta_history.append(
+                {
+                    "at_cycle": cycle,
+                    "elapsed_min": round((time.time() - start_time) / 60.0, 1),
+                    **meta_res,
+                }
+            )
+            log(
+                f"Meta-Strategist verdict={meta_res['health_assessment']} "
+                f"| next_mode={meta_res['updated_mode']} "
+                f"| rationale={meta_res['rationale']}"
+            )
+            if meta_res["health_assessment"] == "STOP_EARLY":
+                stop_reason = f"meta_strategist_stop_early ({meta_res['rationale']})"
+                log(f"Stopping marathon cleanly: {stop_reason}")
+                break
+            active_mode = meta_res["updated_mode"]
+            active_direction = meta_res["updated_direction"]
+        except Exception as exc:
+            log(f"Meta-Strategist failed (continuing run): {exc}")
+            last_meta_time = time.time()
+            cycles_since_meta = 0
 
 
 # ---------------------------------------------------------------------------
@@ -478,42 +836,47 @@ total_elapsed_min = (time.time() - start_time) / 60.0
 end_sha = get_git_head()
 archived_brief_rel = f"{briefs_dir}/{session_stamp}_brief.md"
 
-synth_prompt = f"""You are the **Session Synthesizer** writing the concise end-of-session brief for the researcher.
+synth_prompt = f"""You are the **Session Synthesizer** writing the final, concise end-of-session brief for the researcher.
 You have a fresh context window.
 
 SESSION METADATA
 - Date: {today}
 - Track: {track_label}
+- Strategy: {strategy}
 - Brief path: `{brief_path}`
 - Archived brief path: `{archived_brief_rel}`
-- Mode: {mode}
-- Direction: {direction}
+- Starting mode: {mode} | Ending mode: {active_mode}
+- Original direction: {direction}
 - Elapsed time: {total_elapsed_min:.1f} minutes (budget: {duration_minutes:.0f} minutes)
 - Stop reason: {stop_reason}
 - Starting commit SHA: {start_sha}
 - Ending commit SHA: {end_sha}
 - Cycles completed: {len(cycle_history)}
+- Meta-Strategist checkpoints: {len(meta_history)}
+
+META-STRATEGIST LOG
+{json.dumps(meta_history, indent=2) if meta_history else "None (short/medium session)."}
 
 CYCLE LOG
 {json.dumps(cycle_history, indent=2)}
 
 TASK
 1. Read `{state_path}` and the tail of `{results_path}`. If git is available and `{start_sha}` != `"untracked"`, inspect `git diff --stat {start_sha}..HEAD{git_diff_scope}` (never dump giant diffs).
-2. Write `{brief_path}` (STRICTLY <= 100 lines!) AND save an identical archive copy to `{archived_brief_rel}`.
+2. Write the FINAL `{brief_path}` (STRICTLY <= 100 lines! Remove any `[CHECKPOINT]` marker) AND save an identical archive copy to `{archived_brief_rel}`.
 3. Formatting rules:
    - NEVER use raw LaTeX `\\label{{...}}` tags.
    - Use descriptive theorem/concept names and clickable markdown links to files in `{notes_dir}/`.
    - Lead with high-level conceptual intuition.
 4. Required structure of `{brief_path}`:
-   - **Header:** Date, track (`{track_label}`), mode, elapsed time, cycles run, and one-line git diff command (`git diff {start_sha}..HEAD{git_diff_scope}` if tracked).
+   - **Header:** Date, track (`{track_label}`), strategy (`{strategy}`), mode, elapsed time, cycles run, and one-line git diff command (`git diff {start_sha}..HEAD{git_diff_scope}` if tracked).
    - **1. Conceptual Progress & Organizing Notions:** What intuition sharpened, what organizing notion (new or from the literature) emerged, and what assumptions were weakened or challenged.
    - **2. Referee-Verified Results & Counterexamples:** Strictly ONLY `VERIFIED` and `REFUTED` (counterexample) findings, with links to their short notes. Never smuggle unverified claims here.
    - **3. Open Gaps & `NEEDS_RECAST` Items:** Exact bottlenecks or clunky characterizations needing conceptual recasting.
    - **4. `[ESCALATE: CARBON]` Cruxes (only if any):** For each genuinely hard crux, include a compact self-contained problem statement so the researcher can hand it straight to Gemini 4 Carbon (High).
    - **5. Next Session Options (Ranked):**
-     - **Option A:** ... *(recommended mode + 1-line rationale)*
-     - **Option B:** ... *(recommended mode + 1-line rationale)*
-     - **Option C:** ... *(recommended mode + 1-line rationale)*
+     - **Option A:** ... *(recommended mode + strategy + 1-line rationale)*
+     - **Option B:** ... *(recommended mode + strategy + 1-line rationale)*
+     - **Option C:** ... *(recommended mode + strategy + 1-line rationale)*
 5. If this is a git repo, commit ONLY `{brief_path}` and `{archived_brief_rel}` cleanly on `main` using explicit file paths (`git add -- "{brief_path}" "{archived_brief_rel}"` and `git commit -m "research({track_label}): session brief {today}" -- "{brief_path}" "{archived_brief_rel}"`). Retry up to 3 times with a 2-3s pause if `.git/index.lock` is temporarily busy. Never commit `.tex` or locally compiled `.pdf` files, and never push.
 """
 
@@ -524,7 +887,8 @@ try:
         role=f"Session Synthesizer ({track_label})",
     )
     log(
-        f"Session complete | track={track_label} | brief={synth_res['brief_path']} "
+        f"Session complete | track={track_label} | strategy={strategy} "
+        f"| brief={synth_res['brief_path']} "
         f"| carbon_escalations={synth_res['carbon_escalations_count']} "
         f"| headline={synth_res['headline']}"
     )
@@ -532,8 +896,10 @@ try:
         json.dumps(
             {
                 "track": track_label,
+                "strategy": strategy,
                 "elapsed_minutes": round(total_elapsed_min, 1),
                 "cycles_run": len(cycle_history),
+                "meta_checkpoints": len(meta_history),
                 "stop_reason": stop_reason,
                 "start_sha": start_sha,
                 "end_sha": end_sha,
@@ -553,8 +919,10 @@ except Exception as exc:
         json.dumps(
             {
                 "track": track_label,
+                "strategy": strategy,
                 "elapsed_minutes": round(total_elapsed_min, 1),
                 "cycles_run": len(cycle_history),
+                "meta_checkpoints": len(meta_history),
                 "stop_reason": stop_reason,
                 "start_sha": start_sha,
                 "end_sha": end_sha,

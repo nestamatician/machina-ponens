@@ -2,7 +2,7 @@
   "name": "machina-ponens",
   "displayName": "Machina Ponens",
   "description": "Antigravity plugin for autonomous pure-mathematics research: conceptual development, fresh-context exploration, adversarial refereeing, and daily briefs.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "suggestedPrompts": [
     "Initialise machina-ponens",
     "Start research-cycle",

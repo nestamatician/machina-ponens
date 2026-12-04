@@ -2,19 +2,23 @@
 name: research-cycle
 description: >-
   Initializes a pure-mathematics project (or named topic track inside a shared
-  repo) for Machina Ponens and runs time-boxed, fresh-context daytime research
-  cycles (Explorer -> Adversarial Referee -> Keep/Discard Ratchet -> Session
-  Brief) with clickable interactive parameter selection. Trigger when the user
-  says "Initialise machina-ponens", "Initialize machina-ponens",
-  "Initialise research-autopilot", "Start research-cycle", or
-  "Run research-cycle".
+  repo) for Machina Ponens and runs time-boxed, fresh-context daytime,
+  overnight, or marathon research cycles (Standard or 3-Angle Parallel
+  Tournament -> Adversarial Referee Judge -> Periodic Meta-Strategist ->
+  Session Brief) with clickable interactive parameter selection. Trigger when
+  the user says "Initialise machina-ponens", "Initialise machina ponens",
+  "Initialize machina-ponens", "Initialise research-autopilot",
+  "Start research-cycle", or "Run research-cycle".
 ---
 
 # Research Cycle (Machina Ponens)
 
 This skill manages:
 1. **One-time project initialization** (`PROJECT_CHARTER.md` at repo root) and optional **per-topic tracks** (`auto_notes/tracks/<track>/`) so multiple conversations on distinct or overlapping topics inside one git repository stay cleanly isolated while sharing read-only awareness of each other.
-2. **Time-boxed daytime autonomous runs** via `run_workflow` using `./scripts/cycle_workflow.py`, where every cycle runs in fresh context windows (`Explorer -> Adversarial Referee -> Track-Scoped Ratchet`) and finishes with a concise 1-page `SESSION_BRIEF.md`.
+2. **Time-boxed autonomous runs** (warm-up, daytime, overnight, or 16–24h marathon) via `run_workflow` using `./scripts/cycle_workflow.py`:
+   - **Tournament strategy (default):** Target Picker → **3 parallel fresh-context Explorers** attacking the same node simultaneously (*Direct Builder* | *Skeptic & Counterexample Hunter* | *Conceptual & Literature Reframer*) → **Adversarial Referee Judge** picks the single sharpest winner and deletes drafts.
+   - **Standard strategy:** 1 Explorer → 1 Adversarial Referee per cycle (lighter token usage).
+   - **Automatic Meta-Strategist (every ~4 hours elapsed):** On longer runs (≥ ~5–6h), automatically zooms out every ~4 hours to detect spinning/slop, pivot across your agenda (or stop early if human judgment is needed), and save an intermediate checkpoint `SESSION_BRIEF.md`.
 
 ---
 
@@ -33,7 +37,7 @@ Inspect the workspace root for `PROJECT_CHARTER.md`, root `RESEARCH_STATE.md`, a
 - **How to pick the track:**
   - If the user already named a track in their message, use it.
   - Otherwise, check what already exists:
-    - If **existing tracks exist** under `auto_notes/tracks/` OR root `RESEARCH_STATE.md` already exists alongside a new chat topic, ask via `ask_question` which track to use (listing existing tracks + `Start a new named track for this topic` — using the UI's write-in option or a short follow-up for the slug).
+    - If **existing tracks exist** under `auto_notes/tracks/` OR root `RESEARCH_STATE.md` already exists alongside a new chat topic, ask via `ask_question` which track to use (listing existing tracks + `Start a new named track for this topic`).
     - If this is a brand-new repo initialization, offer `(Recommended) Default single track (repo root)` vs. `Create a named topic track (if you plan multiple parallel topics in this repo)`.
 - **Scaffold the chosen track if its `RESEARCH_STATE.md` / `RESULTS.tsv` don't exist yet:**
   - Copy/adapt `./resources/RESEARCH_STATE.template.md` and `./resources/RESULTS.template.tsv` into the chosen track's folder (either repo root or `auto_notes/tracks/<track>/`).
@@ -44,7 +48,7 @@ Inspect the workspace root for `PROJECT_CHARTER.md`, root `RESEARCH_STATE.md`, a
 
 ## Step 2: Gather Missing Session Parameters Interactively
 
-Never make the user memorize parameter names or modes. Inspect the user's message for **Mode**, **Duration**, and **Focus/Direction**, and ask for any missing ones using `ask_question` (combine missing questions into one `ask_question` call when possible):
+Never make the user memorize parameter names or modes. Inspect the user's message for **Mode**, **Strategy**, **Duration**, and **Focus/Direction**, and ask for any missing ones using `ask_question` (combine missing questions into one `ask_question` call when possible):
 
 1. **Mode** (if not specified):
    - Question: `"Which research mode should this session use?"`
@@ -52,18 +56,23 @@ Never make the user memorize parameter names or modes. Inspect the user's messag
      - `(Recommended) Balanced — mix conceptual development, proving, and natural follow-ups`
      - `Explore — creative breadth: new adjunctions, unexpected links, literature, streamlining`
      - `Deepen — focused hammering: gap-closing, hypothesis weakening, recasting clunky characterizations`
-2. **Duration** (if not specified):
-   - Question: `"How long should this daytime research session run?"`
+2. **Cycle Strategy** (if not specified):
+   - Question: `"How should each cycle explore its target node?"`
    - Options:
-     - `(Recommended) 4 hours`
-     - `Warm-up — 1 full cycle (~30-45 min)`
-     - `2 hours`
-     - `6 hours`
-   *(The UI automatically provides an "Other" write-in option for custom hours or target end time.)*
-3. **Focus / Direction** (if not specified):
+     - `(Recommended) Tournament — 3 parallel angles (Direct Builder + Skeptic/Counterexample + Conceptual/Literature) -> Referee picks sharpest winner`
+     - `Standard — 1 Explorer -> 1 Adversarial Referee per cycle (lighter token usage)`
+3. **Duration** (if not specified):
+   - Question: `"How long should this session run? (Meta-Strategist checks in automatically every ~4 hours on longer runs)"`
+   - Options:
+     - `(Recommended) 4 hours (daytime)`
+     - `Warm-up — 1 full cycle (~35-50 min)`
+     - `8 hours (overnight — includes ~4h Meta-Strategist checkpoint)`
+     - `24 hours (marathon — Meta-Strategist every ~4h; best with a 2-3 item agenda)`
+   *(The UI automatically provides an "Other" write-in option for custom hours like 2h, 6h, 16h, or a target end time.)*
+4. **Focus / Direction** (if not specified):
    - Check the chosen track's `SESSION_BRIEF.md` (`SESSION_BRIEF.md` for root, or `auto_notes/tracks/<track>/SESSION_BRIEF.md`).
      - **If it exists and lists Options A / B / C:** include a question in `ask_question`:
-       - Question: `"Which direction should this session focus on?"`
+       - Question: `"Which direction should this session focus on? (For 16-24h marathons, you can also enter a 2-3 item agenda under Other)"`
        - Options:
          - `(Recommended) Option A: <short title from SESSION_BRIEF.md>`
          - `Option B: <short title from SESSION_BRIEF.md>`
@@ -78,24 +87,33 @@ Wait for the user's selections before launching the workflow.
 ## Step 3: Launch the Time-Boxed Fresh-Context Workflow
 
 1. Resolve the absolute path to `./scripts/cycle_workflow.py` inside this skill's directory (adjacent to this `SKILL.md`).
-2. Translate duration into `duration_minutes` (integer; map `Warm-up — 1 full cycle` to `25` with `max_cycles: 1`, `2 hours` → `120`, `4 hours` → `240`, `6 hours` → `360`; if given a target clock time like "until 18:00", compute minutes from current local time).
+2. Translate duration into `duration_minutes`:
+   - `Warm-up — 1 full cycle` → `duration_minutes: 25`, `max_cycles: 1`
+   - `4 hours` → `240`
+   - `8 hours` → `480`
+   - `24 hours` → `1440`
+   - Or parse custom hours / target clock time (e.g., `"until 18:00"`).
 3. Normalize `mode` to `"balanced"`, `"explore"`, or `"deepen"`.
-4. Normalize `track` to `""` (root layout) or a lowercase kebab-case slug (e.g., `"strassen"`).
-5. If launched inside an **already-active topic conversation**, compose a tight 5–10 line `start_context` summary of the ongoing mathematical discussion (zero `\label{}` tags) so Cycle 1 inherits the active context cleanly.
-6. Call `run_workflow`:
+4. Normalize `strategy` to `"tournament"` or `"standard"`.
+5. Normalize `track` to `""` (root layout) or a lowercase kebab-case slug (e.g., `"strassen"`).
+6. If launched inside an **already-active topic conversation**, compose a tight 5–10 line `start_context` summary of the ongoing mathematical discussion (zero `\label{}` tags) so Cycle 1 inherits the active context cleanly.
+7. Call `run_workflow`:
    - `ScriptPath`: `<absolute path to scripts/cycle_workflow.py>`
-   - `Description`: `"Research cycle (<track or root>, <mode>, <duration_minutes>m): <short direction>"`
+   - `Description`: `"Research cycle (<track or root>, <strategy>, <mode>, <duration_minutes>m): <short direction>"`
    - `Args`:
      ```json
      {
        "duration_minutes": 240,
        "mode": "balanced",
+       "strategy": "tournament",
        "track": "",
        "direction": "<chosen direction>",
-       "start_context": "<optional concise active-chat summary>"
+       "start_context": "<optional concise active-chat summary>",
+       "meta_interval_minutes": 240
      }
      ```
-7. Tell the user concisely that the time-boxed run has started (noting track, mode, duration, and direction) and remind them to keep **Keep computer awake** / **Run in background** enabled if stepping away. Then stop calling tools and wait for the workflow completion notification.
+     *(Include `"max_cycles": 1` for the Warm-up option.)*
+8. Tell the user concisely that the run has started (noting track, strategy, mode, duration, and direction) and remind them to keep **Keep computer awake** / **Run in background** enabled if stepping away (and Windows sleep/hibernate off for overnight or marathon runs). Then stop calling tools and wait for the workflow completion notification.
 
 > [!IMPORTANT]
 > **If `run_workflow` fails because `python3` is missing on `PATH`:**
