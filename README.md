@@ -10,6 +10,24 @@ In **tournament mode**, three independent agents attack the same question in par
 
 ---
 
+## Quick Start
+
+1. **Start a session:** Open any math project in Antigravity (either a fresh chat or an ongoing chat on a specific topic) and say:
+   > `Initialise machina ponens` *(or `Start research-cycle`)*
+2. **One-time repo setup:** On the first run in a repository, it maps out your project and creates `PROJECT_CHARTER.md`, `RESEARCH_STATE.md`, `RESULTS.tsv`, and `auto_notes/` (or an isolated track under `auto_notes/tracks/<track>/` if the repo holds multiple topics).
+3. **Pick your run from clickable menus:** No flags to remember — Antigravity will prompt you to pick:
+   - **Mode:** `Balanced`, `Explore` (creative breadth / literature links), or `Deepen` (targeted proving / recasting clunky characterizations)
+   - **Strategy:** `Tournament` (3 parallel angles → referee judge) or `Standard` (1 explorer → referee)
+   - **Duration:** `Warm-up` (1 cycle), `4h`, `8h overnight`, `24h marathon`, or a custom duration/end time
+   - **Carbon High escalations:** `Moderate`, `Generous`, or `Off`
+   - **Direction:** Automatically surfaces the ranked `A / B / C` options from your latest `SESSION_BRIEF.md` (or lets you type your own steer/agenda)
+4. **Review & steer:** When the run wraps up, read the 1-page `SESSION_BRIEF.md` and pick where to point the next session.
+
+### Adapting `rules/AGENTS.md` to Your Own Taste
+`rules/AGENTS.md` is the global research manifesto that shapes how agents prove, critique, and summarize. Right now it reflects the author's own preferences and field (locale theory, category theory, and quantum foundations; classical logic allowed by default; no Lean formalization in this loop; behind-the-scenes Python finite counterexample checks; no raw `\label{}` tags in chat). If you try this harness yourself, edit `rules/AGENTS.md`—or just tell your Antigravity agent how you like to work and ask it to rewrite `rules/AGENTS.md` to match your own field and mathematical taste.
+
+---
+
 ## Installation & Sync Instructions (For Antigravity Agents or Humans)
 
 > **For an Antigravity agent asked to install, pull, or sync `machina-ponens` on this machine:**
