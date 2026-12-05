@@ -864,7 +864,7 @@ TWO-AXIS AUDIT (STRICT!)
    - Stress-test on extreme/trivial toy cases (empty/terminal locale, 2-element Boolean algebra, Sierpinski space, finite posets, $M_2(\\mathbb{{C}})$). {PYTHON_RULES}
 2. **Conceptual Clarity, Tangent Check & Anti-Slop Axis (`CRISP` | `NEEDS_RECAST` | `SLOP_DISCARD`):**
    - **2-Sentence Plain-English Test (STRICT!):** Concise internal shorthand/taxonomies inside the working note are fine if they genuinely help organize the math, BUT before awarding `CRISP`, verify that the main theorem and organizing concept can be stated cleanly in **two plain sentences** to a working mathematician without hiding behind private acronyms or filler taxonomy.
-   - **Self-Invented Side-Quest / Tangent Check:** Would the human researcher immediately recognize *why* this is being studied for the Charter's core goals, or did the cycle drift into an unmotivated technical tangent?
+   - **Self-Invented Side-Quest / Tangent & Anti-Overselling Check:** Would the human researcher immediately recognize *why* this is being studied for the Charter's core goals, or did the cycle drift into an unmotivated technical tangent? Also flag and strip any attempt to oversell a standard literature dictionary or tautological corollary as a "new result" (keep tone candid, not cheerleading).
    - `CRISP`: Passes both tests; genuinely advances the Charter's conceptual understanding with lean machinery.
    - `NEEDS_RECAST`: Technically true/promising, but the underlying characterization is quantifier soup, over-heavy machinery, or lacks a clean organizing concept — MUST be recast before building on top.
    - `SLOP_DISCARD`: Unmotivated tangent, heavy machinery for negligible payoff, or trivial spatial-to-localic relabeling with nothing new.
@@ -1244,6 +1244,7 @@ TASK 1 — WRITE A LUCID, SELF-CONTAINED, PLAIN-ENGLISH `{brief_path}` (<= 160 L
    - **NO dense telegraphic symbol dumps!** Prefer **2-4 lucid, self-contained paragraphs/stories** over cramped notation bullets.
    - **NO undefined local notation, axiom codes, or private acronyms!** Never drop `(A2)+(A4)`, `(R)`, `(O1*)`, `NTI`, `MGHD`, `OI`, or locally coined terms without explaining in plain mathematical English what they mean and *why* we care about them.
    - **Standard literature terminology with brief glosses:** Use standard names from the literature (never dramatic LLM nicknames) and give a 1-phrase conceptual explanation on first mention of specialized literature terms (e.g., *"Lorentzian metric spaces in the sense of Minguzzi–Suhr — spaces defined purely from time-separation without a background metric"*).
+   - **No overselling & candid tone:** Never present a routine dictionary translation or immediate corollary of a known general theorem as a "new result"; clearly distinguish standard background from genuinely new content, and avoid exclamation-mark cheerleading.
    - **NEVER print raw LaTeX `\\label{{...}}` tags.** Use descriptive theorem/concept names + clickable markdown links to notes in `{notes_dir}/`.
    - **Strict mode names only:** In Next Session Options, ONLY recommend valid modes (`balanced`, `explore`, or `deepen`) and strategies (`tournament` or `standard`). Never invent mode names like `tighten`.
 3. Required sections of `{brief_path}` (save an identical archive copy to `{archived_brief_rel}`):

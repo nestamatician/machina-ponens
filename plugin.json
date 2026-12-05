@@ -2,7 +2,7 @@
   "name": "machina-ponens",
   "displayName": "Machina Ponens",
   "description": "Antigravity harness for autonomous pure-mathematics research: conceptual development, 3-angle parallel tournaments, adversarial refereeing, and plain-English daily briefs.",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "suggestedPrompts": [
     "/machina-ponens",
     "/mp-day",
