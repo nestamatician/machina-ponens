@@ -1,0 +1,21 @@
+---
+name: mp-day
+description: >-
+  Zero-question Machina Ponens daytime preset (ready to queue): 4 hours,
+  Balanced mode, 3-Angle Tournament strategy, Moderate Carbon High escalation
+  (1). Optionally append a focus, Option A/B/C, track name, or duration/mode
+  override right after /mp-day.
+---
+
+# `/mp-day` — Instant Daytime Queue (4h | Balanced | Tournament | Carbon: 1)
+
+Read and execute `../research-cycle/SKILL.md` immediately in **Mode A (Zero-Question Launch — DO NOT call `ask_question`!)** with these preset defaults (overriding any item the user explicitly wrote after `/mp-day`):
+
+- `duration_minutes`: `240` (4 hours)
+- `mode`: `"balanced"`
+- `strategy`: `"tournament"`
+- `carbon_budget_remaining`: `1` (Moderate)
+- `stop_after_one_cycle`: `true`
+- `direction`: whatever the user wrote after `/mp-day`, otherwise Option A from the active track's `SESSION_BRIEF.md` (or highest-leverage open node in `RESEARCH_STATE.md`).
+
+Run Step 0 (`CONCEPT_GUIDE.md` harvest + anti-duplicate check) and Step 1 (scaffold if uninitialized), then launch `cycle_workflow.py` immediately.
