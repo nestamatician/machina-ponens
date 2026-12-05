@@ -1,16 +1,17 @@
 ---
 name: research-cycle
 description: >-
-  Core Machina Ponens v0.4.0 runbook for project/track initialization,
+  Core Machina Ponens v0.4.2 runbook for project/track initialization,
   pre-run CONCEPT_GUIDE.md harvesting, interactive or zero-question preset
-  launches, 1-cycle plain-English chat updates, Meta-Strategist steering,
+  launches (Tournament, Adaptive, or Standard), 1-cycle paper-introduction
+  chat updates, in-Python track-scoped git commits, Meta-Strategist steering,
   automatic Gemini 4 Carbon High swarm escalations, IDEA_BACKLOG.md, and
-  plain-English SESSION_BRIEF.md handoff. Loaded by /machina-ponens and /mp-*
+  state-first SESSION_BRIEF.md handoff. Loaded by /machina-ponens and /mp-*
   slash commands (or triggered by "Initialise machina ponens" / "Start research-cycle").
 disable-slash-command: true
 ---
 
-# Machina Ponens — Core Research-Cycle Runbook (v0.4.0)
+# Machina Ponens — Core Research-Cycle Runbook (v0.4.2)
 
 This runbook powers **`/machina-ponens`** (interactive menus) and the zero-question queue presets (**`/mp-day`**, **`/mp-overnight`**, **`/mp-deepen`**, **`/mp-explore`**).
 
@@ -22,7 +23,7 @@ This runbook powers **`/machina-ponens`** (interactive menus) and the zero-quest
 2. **Pre-run `CONCEPT_GUIDE.md` harvest (when launched in an ongoing chat):**
    - Look back over any clarifying questions the user asked since the previous Machina Ponens run (e.g., asking what a concept intuitively means, why a tool was introduced, or how it differs from the classical case).
    - Treat every clarifying question as a **strong signal** that the concept lacked intuitive framing:
-     1. Append crisp, human-readable Q&A / concept entries to `CONCEPT_GUIDE.md` (at repo root for root track, or `auto_notes/tracks/<track>/CONCEPT_GUIDE.md` for a named track — create from `./resources/CONCEPT_GUIDE.template.md` if missing). Translate all internal jargon/codes into plain mathematical English and link the relevant working notes.
+     1. Append crisp, conceptual, math-literate Q&A / concept entries to `CONCEPT_GUIDE.md` (at repo root for root track, or `auto_notes/tracks/<track>/CONCEPT_GUIDE.md` for a named track — create from `./resources/CONCEPT_GUIDE.template.md` if missing). Write in clean paper-introduction style (inline-bound standard notation and short formulas welcome; translate all internal codes/acronyms into standard terminology and link the relevant working notes).
      2. Commit ONLY `CONCEPT_GUIDE.md` cleanly on `main` (if git repo; explicit path staging, never push).
      3. Include a 2-3 line note inside `start_context` flagging those clarified points so upcoming cycles and briefs explain them intuitively (or recast clunky characterizations cleanly).
 
@@ -56,7 +57,7 @@ Inspect the workspace root for `PROJECT_CHARTER.md`, `references/LITERATURE.md`,
 ## Step 2: Gather Parameters (Interactive `/machina-ponens` vs. Zero-Question Presets)
 
 ### Mode A — Zero-Question Launch (`/mp-day`, `/mp-overnight`, `/mp-deepen`, `/mp-explore`, OR prompt contains `go` / `no questions` / `use defaults`)
-**Do NOT call `ask_question`!** Start immediately with the preset defaults (applying any plain-English overrides written after the slash command, such as `Option B`, `6h`, `until 8am`, `standard`, `carbon: generous`, `track: strassen`, or a custom focus):
+**Do NOT call `ask_question`!** Start immediately with the preset defaults (applying any inline overrides written after the slash command, such as `Option B`, `6h`, `24h`, `until 8am`, `adaptive`, `standard`, `tournament`, `carbon: off`, `carbon: generous`, `track: strassen`, or a custom focus):
 - Default direction if omitted: **Option A** from the track's latest `SESSION_BRIEF.md` if present, otherwise `"Auto-pick the highest-leverage open node in RESEARCH_STATE.md"`.
 
 ### Mode B — Interactive Menus (`/machina-ponens` without `go`)
@@ -67,6 +68,7 @@ Combine all missing parameters into a single `ask_question` call so the user nev
    - `Deepen — focused hammering: gap-closing, hypothesis weakening, recasting clunky characterizations`
 2. **Cycle Strategy** (if unspecified):
    - `(Recommended) Tournament — 3 parallel angles (Direct Builder + Skeptic/Counterexample + Conceptual/Literature) -> Referee picks sharpest winner`
+   - `Adaptive — 3-Angle Tournament for opening 2-3 cycles to lock in the conceptual base, then automatic Standard + Meta-Strategist switching (ideal for 8h-24h marathons)`
    - `Standard — 1 Explorer -> 1 Adversarial Referee per cycle (lighter token usage; Referee repairs minor errata inline)`
 3. **Duration** (if unspecified):
    - `(Recommended) 4 hours (daytime)`
@@ -96,31 +98,31 @@ Combine all missing parameters into a single `ask_question` call so the user nev
 3. Call `run_workflow(ScriptPath=<abs path to cycle_workflow.py>, Description="Machina Ponens (<track or root>, <strategy>, <mode>, Cycle 1)", Args={...})`.
 4. Briefly confirm in 2 lines that the session has started (track, strategy, mode, duration, Carbon budget, direction) and end your turn to wait for Cycle 1 to complete.
 
-### Step 3A: Handling `"status": "cycle_continue"` (Live 3-Line Plain-English Chat Update!)
+### Step 3A: Handling `"status": "cycle_continue"` (Live 3–4 Line Paper-Introduction Chat Update!)
 When `run_workflow` returns `"status": "cycle_continue"`:
-1. Post a crisp **3–4 line plain-English progress update** right in the chat (NEVER pause to ask for input!):
-   - Headline: `**Cycle <k> complete** ([<verdict>](file:///<abs_note_path>) · <remaining_minutes>m left)`
-   - The plain-English `chat_update` (*Question → Idea → Verified Result / Bottleneck* — zero undefined local acronyms/codes, zero `\label{}` tags!).
+1. Post a crisp **3–4 line conceptual, math-literate progress update** right in the chat (NEVER pause to ask for input!):
+   - Headline: `**Cycle <k> complete** ([<verdict>](file:///<abs_note_path>) · <remaining_minutes>m left)` *(if `strategy == "adaptive"` and `active_strategy` switched, add a 3-word tag like `· next: standard`)*
+   - The `chat_update` in clean paper-introduction register (*Question & idea → Verified result/counterexample + structural takeaway → Status & next* — clean inline-bound math notation and short displayed chains/formulas welcome; zero bare internal axiom codes, private acronyms, or `\label{}` tags!).
    - If `meta_update` is non-empty, add one bullet: `**Meta-Strategist:** <meta_update>`.
 2. **In the exact same turn**, immediately invoke `run_workflow` with `ScriptPath=<cycle_workflow.py>` and `Args=result["next_args"]` (incorporating any new user steer into `next_args["active_direction"]` / `next_args["start_context"]` if the user sent a queued message in the meantime!), then end your turn to wait for the next cycle.
 
 ### Step 3B: Handling `"status": "pause_for_carbon"` (Focused Automatic Carbon High Escalation via `swarm`)
 When `run_workflow` returns `"status": "pause_for_carbon"`:
-1. Print the cycle's 3-line plain-English `chat_update` (and `meta_update` if any), and state in 1 line that **Gemini 4 Carbon (High)** is now attacking `<node_name>`.
+1. Print the cycle's crisp `chat_update` (and `meta_update` if any), and state in 1 line that **Gemini 4 Carbon (High)** is now attacking `<node_name>`.
 2. Call `swarm` (explicitly authorized by this skill!) to dispatch **one fresh specialist worker pinned to `gemini-4-carbon-high`**:
    - Worker name: `carbon-crux-<k>` (`k = len(resume_args["already_escalated_nodes"])`, lowercase, ≤ 24 chars).
    - Call `swarm(action="add", name="carbon-crux-<k>", model="gemini-4-carbon-high", workspace="inherit", brief=...)` (if `gemini-4-carbon-high` is ever rejected, call `swarm(action="models", all=True)` once to look up the Carbon High ID and retry).
    - **Tight, focused Carbon brief (target ~30–60 minutes!):**
      - Stay laser-focused on this exact self-contained crux: `{crux_brief}`.
      - Read ONLY `{state_path}`, `{note_path}`, and targeted small slices of explicitly referenced files — **do NOT wander through multi-thousand-line files!**
-     - Never edit `.tex` files, never print `\label{}` tags, and keep any throwaway Python finite checks ≤ 60 seconds (no brute-force loops).
-     - Either prove the crux cleanly, break it with a sharp counterexample/obstruction, or recast it via a cleaner organizing concept.
-     - Write ONE concise note (<= 250 lines) to `{notes_dir}/{today}_carbon-<k>_<short-slug>.md`, append ONE row to `{results_path}` (`date\tcarbon-<k>\tnode\trigor\tclarity\tnote_file\ttakeaway`), update `{state_path}` (<= 250 lines; mark `[BLOCKED-AFTER-CARBON]` if even Carbon hits a genuine impasse), and commit ONLY those explicit track files on `main` (retry `.git/index.lock` up to 3x, never push).
-     - Post a crisp 4–6 line plain-English summary back to `@coordinator` (verdict, note path, and why the answer matters).
+     - Never edit `.tex` files, never print `\label{}` tags, and keep any throwaway Python checks strictly inside `{notes_dir}/checks/` (< 10s target, ≤ 60s hard cap, max 2–3 scripts).
+     - Either prove the crux cleanly (annotating equational/order chains inline), break it with a minimal explicit counterexample + structural cause, or recast it via a cleaner organizing concept.
+     - Write ONE concise note (<= 250 lines) to `{notes_dir}/{today}_carbon-<k>_<short-slug>.md`, append ONE row to `{results_path}` (`date\tcarbon-<k>\tnode\trigor\tclarity\tnote_file\ttakeaway`), update `{state_path}` (<= 250 lines; mark `[BLOCKED-AFTER-CARBON]` if even Carbon hits a genuine impasse), and commit ONLY those explicit track files on `main` (if `git` hits a `.git/index.lock` sandbox error, skip committing and note it so `@coordinator` / the next Python cycle commits cleanly; never push).
+     - Post a crisp 4–6 line paper-introduction summary back to `@coordinator` (verdict, note path, exact theorem/counterexample, and why the answer matters).
 3. End your turn (call NO more tools!) to wait reactively for `carbon-crux-<k>`.
 4. **When `carbon-crux-<k>` reports back:**
    - Terminate the worker cleanly via `swarm(action="kill", name="carbon-crux-<k>")` (preserving all committed files in `workspace="inherit"`).
-   - Post a 3-line plain-English update of Carbon High's verdict + clickable link to its note.
+   - Post a 3-line conceptual, math-literate update of Carbon High's verdict + clickable link to its note.
    - Check remaining wall-clock time against `resume_args["session_deadline_epoch"]`:
      - Put Carbon's concise result & note path into `resume_args["start_context"]`.
      - If ≥ 25 minutes remain until `session_deadline_epoch`, immediately call `run_workflow` with `Args=resume_args` in the same turn!
@@ -135,10 +137,10 @@ Inform the user cleanly that another Machina Ponens workflow is already running 
 
 ---
 
-## Step 4: Present the Final Plain-English Session Brief
+## Step 4: Present the Final State-First Session Brief
 
 When `run_workflow` returns `"status": "completed"` (or `"error"`):
 1. Read the track's `SESSION_BRIEF.md`.
-2. Present a lucid, plain-English summary in chat (**no undefined local acronyms/axiom codes, no raw `\label{}` tags**, clickable `file://` links to `SESSION_BRIEF.md`, `IDEA_BACKLOG.md`, `CONCEPT_GUIDE.md`, and key working notes).
+2. Present the **Executive Summary** and key current results cleanly in chat in **paper-introduction style** (clean inline-bound math notation & crisp formulas welcome; **zero bare internal codes/acronyms, zero raw `\label{}` tags**, clickable `file://` links to `SESSION_BRIEF.md`, `IDEA_BACKLOG.md`, `CONCEPT_GUIDE.md`, and key working notes).
 3. Call out any **`Requested PDFs (Drop into references/)`** and any unresolved **`[ESCALATE: CARBON]`** cruxes.
-4. Show Options `A / B / C` and remind the user they can queue the next run with one slash command (e.g. `/mp-day Option A` or `/mp-overnight Option B`).
+4. Show Options `A / B / C` and remind the user they can queue the next run with one slash command (e.g. `/mp-day Option A` or `/mp-overnight Option B adaptive`).
