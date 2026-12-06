@@ -8,11 +8,11 @@ Tracks queued upgrades and post-December feature ideas for **Machina Ponens** so
 
 1. **Anti-Compression-by-Jargon & Symbol-Budget Rules (Direct Chat, Executive Summaries & Briefs):**
    - **Short = selective, not stuffed:** When writing a short summary or Executive Summary, pick the **2–3 central mathematical takeaways** and explain them cleanly — never compress 15 cycles into 3 dense bullets of undefined buzzwords.
-   - **Symbol budget:** Keep short summaries to at most **2–3 clean symbols** ($M, g, \mathcal{E}(M)$); ban multi-superscript symbol zoos (e.g. stacking $\mathcal{E}_{\mathrm{Top}}^{\mathrm{rep},\bullet}(M), \mathcal{E}_{\mathrm{Top}}^{\mathrm{rep},\leftrightarrow}(M), \mathcal{S}_{\mathrm{Top}}^{\mathrm{rep}}(M), \mathcal{E}_{\mathrm{Top}}^{\mathcal{N}}(M)$ in one paragraph).
+   - **Symbol budget:** Keep short summaries to at most **2–3 clean symbols** ($X, R, L$); ban multi-superscript symbol zoos (stacking 4–5 decorated variants of the same symbol in one paragraph).
    - **No coined Title-Case buzzwords or drive-by name-dropping:** Describe structures in calm lowercase mathematical prose instead of capitalized invented proper nouns, and omit specialized literature terms from short summaries unless explained in one plain phrase.
 
 2. **Strict Rendered LaTeX (`$...$` / `$$...$$`) in Chat Updates & Briefs:**
-   - Update `AGENTS.md`, `cycle_workflow.py` (`chat_update` & `SESSION_BRIEF.md`), and `SKILL.md` Step 3A so all mathematical expressions, categories, subscripts/superscripts, and formulas render in proper LaTeX (`$...$` / `$$...$$`) — explicitly banning backticked code-span math / raw Unicode+underscore hybrids like `` `C_C^{h C_2}` `` (reserve backticks strictly for file paths, git SHAs, and slash commands).
+   - Update `AGENTS.md`, `cycle_workflow.py` (`chat_update` & `SESSION_BRIEF.md`), and `SKILL.md` Step 3A so all mathematical expressions, categories, subscripts/superscripts, and formulas render in proper LaTeX (`$...$` / `$$...$$`) — explicitly banning backticked code-span math / raw Unicode+underscore hybrids like `` `A_{i}^{j} ≃ B` `` (reserve backticks strictly for file paths, git SHAs, and slash commands).
    - Instruct the parent chat in Step 3A to convert any accidentally backticked math returned by `chat_update` into rendered LaTeX before posting.
 
 3. **Meta-Strategist Conceptual Cleanup & Honest Axiom-Counting Audit:**
@@ -27,6 +27,10 @@ Tracks queued upgrades and post-December feature ideas for **Machina Ponens** so
 
 6. **`README.md` Conceptual-Work Positioning:**
    - State upfront that Machina Ponens is built specifically for **open-ended conceptual pure mathematics and theory-building** (discovering the right definitions, dualities, organizing notions, weakest hypotheses, and sharp obstructions as frameworks evolve and get recast), rather than grinding out a single fixed conjecture.
+
+7. **Two-Tier Novelty Steering & Anti-Disguised-Prior-Art Audit:**
+   - **Per-cycle + Meta-Strategist steering (every ~3 cycles):** Add an explicit **Anti-Disguised-Prior-Art & Honest Attribution** rule to `AGENTS.md` and the Adversarial Referee (importing/reproving known results as stepping-stones is fine when explicitly cited as `[KNOWN / BACKGROUND]`, but presenting known literature results under renamed terminology or tweaked notation as "new" with no added generality gets flagged `SLOP_DISCARD` or downgraded). Every ~3 cycles, the Meta-Strategist strips local names/notation from recent headline claims, searches arXiv/web under *neighboring-field* terminology, and steers (`PIVOT_RECOMMENDED`) off any branch that is merely reinventing an existing paper so autonomous runs stay pointed toward genuine novelty.
+   - **End-of-session Adversarial Prior-Art Auditor (runs with `≥ 4` cycles):** One lightweight fresh-context check right before the Session Synthesizer acting as a skeptical journal referee checking the top 3–5 headline theorems across standard terminology, labeling each candidly (`[KNOWN / RECOVERED]`, `[EXTENDS Author Year]` with exact delta, `[NEEDS PRIOR-ART CHECK]` + paywalled paper added to `Requested PDFs`, or `[APPARENTLY NEW]`) for the final `SESSION_BRIEF.md`.
 
 ---
 
