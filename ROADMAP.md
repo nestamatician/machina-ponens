@@ -1,0 +1,41 @@
+# Machina Ponens Roadmap & Idea Backlog
+
+Tracks queued upgrades and post-December feature ideas for **Machina Ponens** so nothing gets lost between chat sessions.
+
+---
+
+## Queued for v0.4.3 *(ready to apply once active runs wrap up)*
+
+1. **Anti-Compression-by-Jargon & Symbol-Budget Rules (Direct Chat, Executive Summaries & Briefs):**
+   - **Short = selective, not stuffed:** When writing a short summary or Executive Summary, pick the **2–3 central mathematical takeaways** and explain them cleanly — never compress 15 cycles into 3 dense bullets of undefined buzzwords.
+   - **Symbol budget:** Keep short summaries to at most **2–3 clean symbols** ($M, g, \mathcal{E}(M)$); ban multi-superscript symbol zoos (e.g. stacking $\mathcal{E}_{\mathrm{Top}}^{\mathrm{rep},\bullet}(M), \mathcal{E}_{\mathrm{Top}}^{\mathrm{rep},\leftrightarrow}(M), \mathcal{S}_{\mathrm{Top}}^{\mathrm{rep}}(M), \mathcal{E}_{\mathrm{Top}}^{\mathcal{N}}(M)$ in one paragraph).
+   - **No coined Title-Case buzzwords or drive-by name-dropping:** Describe structures in calm lowercase mathematical prose instead of capitalized invented proper nouns, and omit specialized literature terms from short summaries unless explained in one plain phrase.
+
+2. **Strict Rendered LaTeX (`$...$` / `$$...$$`) in Chat Updates & Briefs:**
+   - Update `AGENTS.md`, `cycle_workflow.py` (`chat_update` & `SESSION_BRIEF.md`), and `SKILL.md` Step 3A so all mathematical expressions, categories, subscripts/superscripts, and formulas render in proper LaTeX (`$...$` / `$$...$$`) — explicitly banning backticked code-span math / raw Unicode+underscore hybrids like `` `C_C^{h C_2}` `` (reserve backticks strictly for file paths, git SHAs, and slash commands).
+   - Instruct the parent chat in Step 3A to convert any accidentally backticked math returned by `chat_update` into rendered LaTeX before posting.
+
+3. **Meta-Strategist Conceptual Cleanup & Honest Axiom-Counting Audit:**
+   - Add an explicit **honest-packaging & aesthetic-purity pass** to the Meta-Strategist (and Referee anti-overselling check): ban bundling multiple independent axioms into a single numbered bullet ("mega-axiom theatre"), flag any surviving hypothesis that feels foreign/bolted-on to the Charter's style (e.g., non-categorical or analytic phrasing) as a recast target, and prune superseded results from `RESEARCH_STATE.md`.
+
+4. **Lightweight Dependency Tags in `RESEARCH_STATE.md` (10+ Cycle Tracks):**
+   - Support optional `[uses: C4-Thm1, C10-Lem2]` and `[superseded by: C12]` tags on major theorems in `RESEARCH_STATE.md` once a track passes ~10 cycles — capturing the dependency-tracking value of fact-graph architectures (e.g. Danus) inside plain human-readable Markdown with zero graph-database machinery tax.
+
+5. **Opt-In Per-Project / Per-Track `Auto-push on session end`:**
+   - Ask **once** during project initialization (Step 1, when creating `PROJECT_CHARTER.md`): whether to enable `Auto-push on session end: yes/no` (default `no` for shared/public repos; `yes` for private solo repos), with an optional per-track override in `TRACK_CHARTER.md`.
+   - Execute a single plain fast-forward `git push` in Python inside `cycle_workflow.py` right after committing the final `SESSION_BRIEF.md` (never per cycle, never `--force`, never auto-rebase; log a clean warning if offline or diverged).
+
+6. **`README.md` Conceptual-Work Positioning:**
+   - State upfront that Machina Ponens is built specifically for **open-ended conceptual pure mathematics and theory-building** (discovering the right definitions, dualities, organizing notions, weakest hypotheses, and sharp obstructions as frameworks evolve and get recast), rather than grinding out a single fixed conjecture.
+
+---
+
+## Post-December Ideas *(v0.5+)*
+
+- **Obsidian Markdown Note Ingest (`/mp-ingest` or pre-run Human Notes Harvest):**
+  - Read-only ingestion of the researcher's own Obsidian `.md` thinking notes (specific files or a designated subfolder / `human_notes/` drop folder; vault files never modified by agents, resolving `[[wikilinks]]` where helpful).
+  - Extract hunches, candidate definitions, counter-intuitions (*"I suspect X is the wrong notion; try Y"*), and open questions into `[HUMAN]`-tagged high-priority entries in `IDEA_BACKLOG.md`, taste cues / ruled-out dead ends in `TRACK_CHARTER.md` / `RESEARCH_STATE.md`, and `start_context` for the next session.
+  - Natural two-way synergy: `SESSION_BRIEF.md`, `CONCEPT_GUIDE.md`, and `auto_notes/` are already standard Markdown + LaTeX, so they can be browsed/annotated in Obsidian (with `[uses: ...]` links mapping cleanly onto Obsidian's graph view).
+
+- **Separate Curated `.tex` Manuscript Promotion Stage (Optional):**
+  - A dedicated, explicitly human-triggered pass for distilling settled, referee-verified working notes into polished `.tex` sections matching the author's paper-introduction and proof-exposition style (while keeping `.tex` files strictly protected during all autonomous exploratory runs).
