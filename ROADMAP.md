@@ -32,6 +32,9 @@ Tracks queued upgrades and post-December feature ideas for **Machina Ponens** so
    - **Per-cycle + Meta-Strategist steering (every ~3 cycles):** Add an explicit **Anti-Disguised-Prior-Art & Honest Attribution** rule to `AGENTS.md` and the Adversarial Referee (importing/reproving known results as stepping-stones is fine when explicitly cited as `[KNOWN / BACKGROUND]`, but presenting known literature results under renamed terminology or tweaked notation as "new" with no added generality gets flagged `SLOP_DISCARD` or downgraded). Every ~3 cycles, the Meta-Strategist strips local names/notation from recent headline claims, searches arXiv/web under *neighboring-field* terminology, and steers (`PIVOT_RECOMMENDED`) off any branch that is merely reinventing an existing paper so autonomous runs stay pointed toward genuine novelty.
    - **End-of-session Adversarial Prior-Art Auditor (runs with `≥ 4` cycles):** One lightweight fresh-context check right before the Session Synthesizer acting as a skeptical journal referee checking the top 3–5 headline theorems across standard terminology, labeling each candidly (`[KNOWN / RECOVERED]`, `[EXTENDS Author Year]` with exact delta, `[NEEDS PRIOR-ART CHECK]` + paywalled paper added to `Requested PDFs`, or `[APPARENTLY NEW]`) for the final `SESSION_BRIEF.md`.
 
+8. **Completion Timestamp (`HH:MM`) on Live Cycle Updates & Briefs:**
+   - Include the local wall-clock completion time (`HH:MM`, computed in Python inside `cycle_workflow.py`) in each `cycle_continue` / `pause_for_carbon` payload and print it right in the chat update headline (e.g. `**Cycle 5 complete** (14:22 · VERIFIED / CRISP · 180m left)`) as well as the `SESSION_BRIEF.md` header so it is immediately clear at a glance how recently each cycle finished.
+
 ---
 
 ## Post-December Ideas *(v0.5+)*
