@@ -25,3 +25,8 @@
 ## 4. Scope Boundaries & Known Red Herrings
 - **Out of scope for now:** ...
 - **Approaches already tried / rejected:** ...
+
+## 5. Git Sync & Standing User Steers
+- **Auto-push on session end:** no *(set to `yes` for private solo repos to run a plain fast-forward `git push` once after committing `SESSION_BRIEF.md`; `TRACK_CHARTER.md` can override per track)*
+- **Standing user steers & framing:**
+  - *(Mid-run user taste rules, conceptual framings, and standing constraints are appended here immediately so every fresh cycle and future chat inherits them.)*

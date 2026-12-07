@@ -19,4 +19,4 @@ Read and execute `../research-cycle/SKILL.md` immediately in **Mode A (Zero-Ques
 - `stop_after_one_cycle`: `true`
 - `direction`: whatever the user wrote after `/mp-overnight`, otherwise Option A from the active track's `SESSION_BRIEF.md` (or highest-leverage open node in `RESEARCH_STATE.md`).
 
-Run Step 0 (`CONCEPT_GUIDE.md` harvest + anti-duplicate check) and Step 1 (scaffold if uninitialized), then launch `cycle_workflow.py` immediately.
+Run Step 0 (`CONCEPT_GUIDE.md` harvest + anti-duplicate check + pre-run conceptual/taxonomy refresh) and Step 1 (scaffold if uninitialized), then launch `cycle_workflow.py` immediately.

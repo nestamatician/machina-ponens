@@ -7,7 +7,7 @@
 
 <!-- Example entry:
 ### [OPEN] <Short descriptive title> (logged YYYY-MM-DD)
-- **What it is:** Plain-English description of the question or construction.
+- **What it is:** Conceptual description + exact candidate object, formula, or conjecture to test (rendered LaTeX).
 - **Why it is interesting:** What conceptual payoff or theorem it could unlock.
 - **Origin / pointer:** Suggested in `SESSION_BRIEF.md` / `auto_notes/...`
 -->

@@ -9,7 +9,7 @@ description: >-
 
 # `/mp-day` — Instant Daytime Queue (4h | Balanced | Tournament | Carbon: 1)
 
-Read and execute `../research-cycle/SKILL.md` immediately in **Mode A (Zero-Question Launch — DO NOT call `ask_question`!)** with these preset defaults (overriding any item the user explicitly wrote after `/mp-day`):
+Read and execute `../research-cycle/SKILL.md` immediately in **Mode A (Zero-Question Launch — DO NOT call `ask_question`!)** with these preset defaults (overriding any item the user explicitly wrote after `/mp-day`, e.g., `adaptive`, `standard`, `carbon: off`, `Option B`, `track: ...`):
 
 - `duration_minutes`: `240` (4 hours)
 - `mode`: `"balanced"`
@@ -18,4 +18,4 @@ Read and execute `../research-cycle/SKILL.md` immediately in **Mode A (Zero-Ques
 - `stop_after_one_cycle`: `true`
 - `direction`: whatever the user wrote after `/mp-day`, otherwise Option A from the active track's `SESSION_BRIEF.md` (or highest-leverage open node in `RESEARCH_STATE.md`).
 
-Run Step 0 (`CONCEPT_GUIDE.md` harvest + anti-duplicate check) and Step 1 (scaffold if uninitialized), then launch `cycle_workflow.py` immediately.
+Run Step 0 (`CONCEPT_GUIDE.md` harvest + anti-duplicate check + pre-run conceptual/taxonomy refresh) and Step 1 (scaffold if uninitialized), then launch `cycle_workflow.py` immediately.
