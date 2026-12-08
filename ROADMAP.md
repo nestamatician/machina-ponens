@@ -25,6 +25,13 @@ Tracks post-December feature ideas and recently completed milestones for **Machi
 
 ---
 
+## Recently Shipped — v0.4.4
+
+- **Direct-chat Q&A inline attribution rule (`AGENTS.md` §1 & §7, `cycle_workflow.py`, `SKILL.md`):** Require inline originator attribution (`Author Year`) on first mention in *all* direct chat Q&A, intuitive walkthroughs, and figures (never waiting to be asked, never citing `Cycle N` alone for imported objects/results, and explicitly separating `[IMPORTED / LITERATURE]` vs. `[NATIVELY DERIVED]` vs. `[OUR EXTENSION]`).
+- **Prior-Art Auditor `synthesize_only` fix (`cycle_workflow.py`):** Run the cold Adversarial Prior-Art Auditor whenever `cycles_done_this_session >= 4`, even when the session wraps up via `synthesize_only=True` (`< 25m` remaining or manual wrap-up).
+- **Transient transport retry + 2-of-3 Tournament fallback (`cycle_workflow.py`):** Retry failed agent calls once after 12 s on transient transport errors (`403`/`429`/`503`/timeout), and let the Referee judge 2 surviving Tournament angles rather than discarding the whole cycle when 1 angle fails.
+- **Unpacked modular proofs (`<= ~350` lines) & top-level `references/*.pdf` filter:** Stop compressing working-note proofs into dense single-line walls (tag external theorems `[CITES: Author Year]`), and restrict auto-committed PDFs strictly to top-level `references/*.pdf` (`len(parts) == 2`).
+
 ## Recently Shipped — v0.4.3
 
 - **Word/sentence/symbol budgets & strict rendered LaTeX (`$...$` / `$$...$$`):** `Executive Summary <= 120` words (3–5 short sentences, max 2–3 clean symbols), `SESSION_BRIEF.md <= ~1,100` words (`<= ~70` words/bullet), `chat_update <= ~180` words, `RESULTS.tsv` takeaways `<= 260` chars, banning backticked code-span math, multi-superscript symbol zoos, and coined Title-Case buzzwords.

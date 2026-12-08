@@ -1,7 +1,7 @@
 ---
 name: research-cycle
 description: >-
-  Core Machina Ponens v0.4.3 runbook for conceptual pure-mathematics research:
+  Core Machina Ponens v0.4.4 runbook for conceptual pure-mathematics research:
   project/track initialization (with one-time git/auto-push setup), pre-run
   CONCEPT_GUIDE.md harvest, immediate charter steer persistence, lightweight
   Step 0 conceptual/taxonomy refresh, interactive or zero-question launches
@@ -13,7 +13,7 @@ description: >-
 disable-slash-command: true
 ---
 
-# Machina Ponens — Core Research-Cycle Runbook (v0.4.3)
+# Machina Ponens — Core Research-Cycle Runbook (v0.4.4)
 
 This runbook powers **`/machina-ponens`** (interactive menus) and the zero-question queue presets (**`/mp-day`**, **`/mp-overnight`**, **`/mp-deepen`**, **`/mp-explore`**).
 
@@ -116,7 +116,7 @@ When `run_workflow` returns `"status": "cycle_continue"`:
 1. **Flush any mid-run user messages:** Verify any standing steer sent during the cycle is already written into `TRACK_CHARTER.md` / `PROJECT_CHARTER.md` AND fold it into `next_args["active_direction"]` / `next_args["start_context"]` before launching the next cycle!
 2. Post a crisp, timestamped **3–4 bullet update (`≤ ~180` words)** right in the chat (NEVER pause to ask for input!):
    - Headline: `**Cycle <k> complete** (<completed_at> · [<verdict>](file:///<abs_note_path>) · <remaining_minutes>m left)` *(if `strategy == "adaptive"` and `active_strategy` switched, append `· next: standard` or `· next: tournament`)*
-   - **STRICT RENDERED LaTeX CHECK:** Before printing `chat_update`, ensure **every** mathematical expression, category, subscript/superscript, and formula uses proper LaTeX (`$...$` inline, `$$...$$` displayed) — **convert any accidentally backticked math spans** (like `` `A_{i}^{j} ≃ B` ``) into rendered LaTeX! Keep max 3–4 clean symbols, zero coined Title-Case buzzwords, zero bare axiom codes or `\label{}` tags.
+   - **STRICT RENDERED LaTeX & ATTRIBUTION CHECK:** Before printing `chat_update`, ensure **every** mathematical expression, category, subscript/superscript, and formula uses proper LaTeX (`$...$` inline, `$$...$$` displayed) — **convert any accidentally backticked math spans** (like `` `A_{i}^{j} ≃ B` ``) into rendered LaTeX! Keep max 3–4 clean symbols, zero coined Title-Case buzzwords, zero bare axiom codes or `\label{}` tags, and name any literature originator (`Author Year`) inline on first mention rather than citing `Cycle N` alone for imported objects/results.
    - If `meta_update` is non-empty, add one concise bullet: `**Meta-Strategist:** <meta_update>` (rendered LaTeX).
 3. **In the exact same turn**, immediately invoke `run_workflow` with `ScriptPath=<cycle_workflow.py>` and `Args=result["next_args"]`, then end your turn to wait for the next cycle.
 
@@ -131,7 +131,7 @@ When `run_workflow` returns `"status": "pause_for_carbon"`:
      - Read ONLY `{state_path}`, `{note_path}`, the Charter(s), and targeted small slices of explicitly referenced files — **do NOT wander through multi-thousand-line files!**
      - Never edit `.tex` files, never print `\label{}` tags, count atomic axioms honestly, check neighboring-field prior art before claiming novelty, and keep any throwaway Python checks strictly inside `{notes_dir}/checks/` (`_tmp_*.py`, target < 10s, `NotificationTimeoutSeconds: 60`, 45s internal loop guard, no unbounded `while` loops, max 2–3 scripts).
      - Either prove the crux cleanly (annotating equational/order chains inline), break it with a minimal explicit counterexample + 1-sentence structural cause, or recast it via a cleaner organizing concept.
-     - Write ONE concise note (<= 250 lines) to `{notes_dir}/{today}_carbon-<k>_<short-slug>.md`, append ONE concise row to `{results_path}` (`date\tcarbon-<k>\tnode\trigor\tclarity\tnote_file\ttakeaway`, `takeaway <= 260` chars), update `{state_path}` (<= 250 lines; mark `[BLOCKED-AFTER-CARBON]` if even Carbon hits a genuine impasse), and commit ONLY those explicit track files on `main` (if `git` hits a `.git/index.lock` sandbox error, skip committing and note it so `@coordinator` / the next Python cycle commits cleanly; never push).
+     - Write ONE concise note (target `<= ~350` lines; unpack proof steps cleanly rather than stuffing paragraphs, tag external classical theorems `[CITES: Author Year]`) to `{notes_dir}/{today}_carbon-<k>_<short-slug>.md`, append ONE concise row to `{results_path}` (`date\tcarbon-<k>\tnode\trigor\tclarity\tnote_file\ttakeaway`, `takeaway <= 260` chars), update `{state_path}` (<= 250 lines; mark `[BLOCKED-AFTER-CARBON]` if even Carbon hits a genuine impasse), and commit ONLY those explicit track files on `main` (if `git` hits a `.git/index.lock` sandbox error, skip committing and note it so `@coordinator` / the next Python cycle commits cleanly; never push).
      - Post a crisp 4–5 sentence rendered-LaTeX paper-introduction summary back to `@coordinator` (verdict, note path, exact theorem/counterexample, and why the answer matters).
 3. End your turn (call NO more tools!) to wait reactively for `carbon-crux-<k>`.
 4. **When `carbon-crux-<k>` reports back:**
@@ -155,7 +155,7 @@ Inform the user cleanly that another Machina Ponens workflow is already running 
 
 When `run_workflow` returns `"status": "completed"` (or `"error"`):
 1. Read the track's `SESSION_BRIEF.md`.
-2. Present a **selective, concise summary (`≤ ~250` words total)** in chat with **rendered LaTeX** (`$...$` / `$$...$$`, NEVER backticked math spans, max 2–3 clean symbols, zero coined buzzwords or raw `\label{}` tags):
+2. Present a **selective, concise summary (`≤ ~250` words total)** in chat with **rendered LaTeX** (`$...$` / `$$...$$`, NEVER backticked math spans, max 2–3 clean symbols, zero coined buzzwords or raw `\label{}` tags), naming originators (`Author Year`) inline on first mention of imported literature constructions or theorems:
    - Lead with the completion timestamp (`completed_at`), the **3–5 sentence Executive Summary**, and clickable `file://` links to `SESSION_BRIEF.md`, `IDEA_BACKLOG.md`, `CONCEPT_GUIDE.md`, and key working notes.
    - Report `auto_push` status if it ran (`pushed:...` or warning if skipped/diverged).
 3. Call out any **`KNOWN_RECOVERED` / `NEEDS_PRIOR_ART_CHECK`** flags from the Adversarial Prior-Art Auditor, **`Requested PDFs (Drop into references/)`**, and any unresolved **`[ESCALATE: CARBON]`** cruxes.

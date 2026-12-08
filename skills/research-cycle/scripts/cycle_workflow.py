@@ -1,24 +1,21 @@
-"""Time-boxed, fresh-context pure-mathematics research workflow for Machina Ponens (v0.4.3).
+"""Time-boxed, fresh-context pure-mathematics research workflow for Machina Ponens (v0.4.4).
 
 Runs via `run_workflow(ScriptPath=..., Args=...)`.
-Key v0.4.3 features:
-  - Word/sentence/symbol-budgeted exposition & strict rendered LaTeX (`$...$` / `$$...$$`,
-    never backticked code-span math): defeats single-line mega-bullets (`Executive Summary`
-    <= 120 words / 3-5 short sentences, `SESSION_BRIEF.md` <= ~1,100 words & <= 70 words/bullet,
-    `chat_update` <= ~180 words), bans multi-superscript symbol zoos and coined Title-Case
-    buzzwords, and caps `RESULTS.tsv` takeaways at <= 260 chars.
-  - Local `HH:MM` completion timestamp on every live cycle update and `SESSION_BRIEF.md` header.
-  - Two-tier novelty steering & anti-disguised-prior-art audit: per-cycle Referee attribution &
-    honest atomic axiom counting, ~3-cycle Meta-Strategist cross-field prior-art check +
-    conceptual cleanup / `RESEARCH_STATE.md` de-jargoning, and a cold end-of-session
-    Adversarial Prior-Art Auditor on runs with >= 4 completed cycles.
-  - Hard Python hang protection: mandatory `NotificationTimeoutSeconds: 60` + 45s internal
-    loop guard, no unbounded `while` loops, and automatic `_tmp_*.py` cleanup + git exclusion.
-  - Per-session cycle cap fix (`max_session_cycles` relative to `session_start_cycle_offset`),
-    root-vs-track `git diff --stat` isolation, existence-gated `references/LITERATURE.md`,
-    in-Python track-scoped commits, and opt-in per-project/per-track `Auto-push on session end`.
+Key v0.4.4 improvements (building on v0.4.3):
+  - Prior-Art Auditor trigger fix: runs whenever `cycles_done_this_session >= 4`,
+    even when ending via `synthesize_only=True` (< 25m remaining or manual wrap-up).
+  - Transient transport retry + 2-of-3 Tournament fallback: brief transport errors
+    retry once cleanly, and if 2 of 3 Tournament angles succeed the Referee still
+    judges the surviving drafts instead of discarding the cycle.
+  - Unpacked, modular working-note proofs (`<= ~350` lines instead of dense single-line
+    paragraphs; external classical theorems flagged `[CITES: Author Year]`).
+  - Inline literature attribution in chat/briefs (never cite `Cycle N` alone for
+    imported objects/results) + strict top-level `references/*.pdf` git filter.
+  - Preserves all v0.4.3 exposition budgets, strict rendered LaTeX, `HH:MM` timestamps,
+    Python hang guards, per-session cycle caps, and opt-in `Auto-push on session end`.
 """
 
+import asyncio
 import ctypes
 from datetime import datetime
 import json
@@ -278,7 +275,7 @@ def is_path_allowed_for_track(
     if ext == ".pdf" and not low.startswith("references/"):
         return False
     if p == "references/LITERATURE.md" or (
-        low.startswith("references/") and ext == ".pdf"
+        low.startswith("references/") and ext == ".pdf" and len(parts) == 2
     ):
         return True
     if references_only:
@@ -677,21 +674,55 @@ else:
         )
 
         NAMING_RULES = (
-            "EXPOSITION, RENDERED-LATEX & HONEST-PACKAGING RULE: Never print raw LaTeX "
-            "`\\label{...}` tags. Count atomic axioms honestly (NEVER bundle 3-4 independent "
-            "requirements into one numbered bullet to claim a smaller count). Inside working "
-            "notes, motivate constructions with their target equation or classical/spatial "
+            "EXPOSITION, RENDERED-LATEX, ATTRIBUTION & PROOF-MODULARITY RULE: Never print raw "
+            "LaTeX `\\label{...}` tags. Count atomic axioms honestly (NEVER bundle 3-4 "
+            "independent requirements into one numbered bullet to claim a smaller count). Inside "
+            "working notes, motivate constructions with their target equation or classical/spatial "
             "prototype first, ground new notions on 1-2 canonical/toy examples, flag subtle traps "
-            "and exact literature comparisons, state proof strategies before heavy steps, and "
-            "annotate equational/order chains inline. In ALL human-facing outputs (`chat_update`, "
-            "`SESSION_BRIEF.md`, `CONCEPT_GUIDE.md`), write conceptual, math-literate "
-            "paper-introduction prose with STRICT RENDERED LaTeX (`$...$` inline, `$$...$$` "
-            "displayed) — NEVER wrap math expressions or raw Unicode/underscore hybrids (like "
-            "`` `A_{i}^{j} ≃ B` ``) in backtick code spans (backticks are ONLY for file paths, "
-            "git SHAs, and slash commands!). Keep summaries selective rather than stuffed: no "
-            "multi-superscript symbol zoos, no coined Title-Case buzzwords, no unglossed drive-by "
-            "name-dropping, and translate all private codes/acronyms into standard terminology."
+            "and exact literature comparisons, state proof strategies before heavy steps, "
+            "keep proofs unpacked into modular readable steps (NEVER cram multi-step lemmas onto "
+            "giant single-line paragraphs just to save lines!), tag external classical theorems "
+            "`[CITES: Author Year]`, and annotate equational/order chains inline. In ALL "
+            "human-facing outputs (`chat_update`, `SESSION_BRIEF.md`, `CONCEPT_GUIDE.md`), write "
+            "conceptual, math-literate paper-introduction prose with STRICT RENDERED LaTeX "
+            "(`$...$` inline, `$$...$$` displayed) — NEVER wrap math expressions or raw "
+            "Unicode/underscore hybrids (like `` `A_{i}^{j} ≃ B` ``) in backtick code spans "
+            "(backticks are ONLY for file paths, git SHAs, and slash commands!). Name originators "
+            "(`Author Year`) inline on first mention of any imported literature object/theorem "
+            "(NEVER cite `Cycle N` alone as if our notes originated it!). Keep summaries selective "
+            "rather than stuffed: no multi-superscript symbol zoos, no coined Title-Case buzzwords, "
+            "no unglossed drive-by name-dropping, and translate private codes/acronyms."
         )
+
+        async def run_agent_with_retry(prompt_text, schema, role_label: str):
+            try:
+                return await agent(prompt_text, schema=schema, role=role_label)
+            except Exception as first_exc:
+                err_low = str(first_exc).lower()
+                is_transient = any(
+                    k in err_low
+                    for k in (
+                        "403",
+                        "429",
+                        "500",
+                        "502",
+                        "503",
+                        "504",
+                        "transport",
+                        "timeout",
+                        "temporar",
+                        "rate",
+                        "connection",
+                        "unavailable",
+                    )
+                )
+                if not is_transient:
+                    raise
+                log(
+                    f"Transient error on '{role_label}' ({first_exc}); retrying once in 12s..."
+                )
+                await asyncio.sleep(12.0)
+                return await agent(prompt_text, schema=schema, role=role_label)
 
         # -------------------------------------------------------------------
         # JSON Schemas
@@ -931,7 +962,7 @@ else:
         ]
 
         log(
-            f"Starting research-cycle v0.4.3 | track={track_label} | mode={active_mode_in} "
+            f"Starting research-cycle v0.4.4 | track={track_label} | mode={active_mode_in} "
             f"| strategy={strategy} (active={active_strategy}) "
             f"| rem={(session_deadline_epoch - start_time) / 60.0:.0f}m "
             f"| meta_every={meta_interval_cycles}c/{meta_interval_minutes:.0f}m "
@@ -1009,7 +1040,7 @@ STRICT RULES
 6. {lit_rules_str}
 7. Stay strictly anchored to the Charter's core questions and any `Standing User Steers & Framing` — do NOT wander into unmotivated self-invented technical side-quests.
 
-MANDATORY NOTE FORMAT (write to `{notes_dir}/{today}_cycle-{cycle_num}_<short-slug>.md`, <= 250 lines)
+MANDATORY NOTE FORMAT (write to `{notes_dir}/{today}_cycle-{cycle_num}_<short-slug>.md`, target `<= ~350` lines; split cleanly if longer rather than cramming multi-step proofs onto single-line paragraphs)
 Start with a crisp **Conceptual Gate** (max 8 lines):
 - **Target question & motivating equation/prototype:** ...
 - **Organizing concept & novelty check:** What intuitive/spatial notion OR established literature concept (with exact technical comparison & prior-art check) makes this tick?
@@ -1063,7 +1094,7 @@ SIBLING TRACKS (READ-ONLY)
 {sibling_tracks_block}
 
 STRICT PARALLEL SAFETY RULES
-1. Write ONLY to your dedicated draft file: `{draft_path}` (<= 220 lines) — plus optional small verification scripts strictly inside `{checks_dir}/` (name throwaway scripts `_tmp_*.py` and delete afterward).
+1. Write ONLY to your dedicated draft file: `{draft_path}` (`<= ~300` lines; keep proof steps unpacked and modular, never giant single-line walls!) — plus optional small verification scripts strictly inside `{checks_dir}/` (name throwaway scripts `_tmp_*.py` and delete afterward).
 2. Do NOT edit `{state_path}`, `{results_path}`, `{brief_path}`, `{backlog_path}`, `references/LITERATURE.md`, any `.tex` file, or any other draft file — and do NOT run `git add` or `git commit`! (The Referee updates state/literature and Python commits automatically afterward. Put any newly discovered papers/URLs or paywalled `requested_pdfs` directly in your draft and return `requested_pdfs`.)
 3. Do NOT read `CONCEPT_GUIDE.md` or `IDEA_BACKLOG.md`, NEVER read massive `.tex` files wholesale, and NEVER start Lean formalizations.
 4. Classical mathematics is allowed by default unless the Charter explicitly requires constructivity; flag Choice, LEM, spatiality, completeness, finiteness, or coherence explicitly.
@@ -1156,10 +1187,10 @@ TASK
 4. Set `stop_session: true` ONLY if the entire user direction/agenda is decisively completed or genuinely blocked on a human decision.
 """
                 try:
-                    target_res = await agent(
+                    target_res = await run_agent_with_retry(
                         picker_prompt,
-                        schema=TARGET_SCHEMA,
-                        role=f"Cycle {cycle} Target Picker ({track_label})",
+                        TARGET_SCHEMA,
+                        f"Cycle {cycle} Target Picker ({track_label})",
                     )
                     log(f"Cycle {cycle} target selected: {target_res['node_name']}")
                 except Exception as exc:
@@ -1185,30 +1216,57 @@ TASK
                     f"{notes_dir}/_draft_cycle-{cycle}_{a['draft_suffix']}.md"
                     for a in TOURNAMENT_ANGLES
                 ]
-                try:
-                    explorer_outputs = await parallel(
-                        TOURNAMENT_ANGLES,
-                        lambda a: agent(
+
+                async def run_angle_safe(angle_cfg):
+                    try:
+                        return await run_agent_with_retry(
                             build_angle_explorer_prompt(
                                 cycle,
-                                a,
+                                angle_cfg,
                                 target_res,
                                 remaining_min,
                                 active_chat_block,
                             ),
-                            schema=EXPLORER_SCHEMA,
-                            role=f"Cycle {cycle} {a['role']}",
-                        ),
-                    )
-                    log(
-                        f"Cycle {cycle} Tournament finished all 3 angles: "
-                        + ", ".join(
-                            f"{o['angle']}={o['status']}" for o in explorer_outputs
+                            EXPLORER_SCHEMA,
+                            f"Cycle {cycle} {angle_cfg['role']}",
                         )
-                    )
+                    except Exception as angle_exc:
+                        return {
+                            "_error": str(angle_exc),
+                            "angle": angle_cfg["key"],
+                            "draft_path": f"{notes_dir}/_draft_cycle-{cycle}_{angle_cfg['draft_suffix']}.md",
+                        }
+
+                try:
+                    raw_outputs = await parallel(TOURNAMENT_ANGLES, run_angle_safe)
+                    valid_outputs = [o for o in raw_outputs if "_error" not in o]
+                    failed_outputs = [o for o in raw_outputs if "_error" in o]
+                    for fo in failed_outputs:
+                        log(
+                            f"Cycle {cycle} Tournament angle '{fo['angle']}' failed after retry: {fo['_error']}"
+                        )
+                        try:
+                            Path(fo["draft_path"]).unlink(missing_ok=True)
+                        except Exception:
+                            pass
+                    if len(valid_outputs) >= 2:
+                        explorer_outputs = valid_outputs
+                        draft_paths_to_clean = [
+                            o["note_path"] for o in explorer_outputs if o.get("note_path")
+                        ]
+                        log(
+                            f"Cycle {cycle} Tournament finished {len(explorer_outputs)}/3 angles: "
+                            + ", ".join(
+                                f"{o['angle']}={o['status']}" for o in explorer_outputs
+                            )
+                        )
+                    else:
+                        raise RuntimeError(
+                            f"only {len(valid_outputs)}/3 tournament angles succeeded"
+                        )
                 except Exception as exc:
                     log(
-                        f"Cycle {cycle} parallel tournament hit error ({exc}); "
+                        f"Cycle {cycle} parallel tournament fell short ({exc}); "
                         "cleaning partial drafts and falling back to Standard Explorer"
                     )
                     for dp in draft_paths_to_clean:
@@ -1226,15 +1284,15 @@ TASK
                     f"| remaining={max(0.0, remaining_min):.1f}m"
                 )
                 try:
-                    single_res = await agent(
+                    single_res = await run_agent_with_retry(
                         build_standard_explorer_prompt(
                             cycle,
                             remaining_min,
                             recent_history_block,
                             active_chat_block,
                         ),
-                        schema=EXPLORER_SCHEMA,
-                        role=f"Cycle {cycle} Explorer ({track_label}/{active_mode})",
+                        EXPLORER_SCHEMA,
+                        f"Cycle {cycle} Explorer ({track_label}/{active_mode})",
                     )
                     explorer_outputs = [single_res]
                     log(
@@ -1266,18 +1324,19 @@ TASK
 
             if cycle_strategy_used == "tournament":
                 drafts_block = json.dumps(explorer_outputs, indent=2)
-                referee_mode_instructions = f"""TOURNAMENT JUDGE MODE (3 INDEPENDENT ANGLES)
-You have 3 competing drafts attacking `{node_title}`:
+                n_angles = len(explorer_outputs)
+                referee_mode_instructions = f"""TOURNAMENT JUDGE MODE ({n_angles} INDEPENDENT ANGLES)
+You have {n_angles} competing drafts attacking `{node_title}`:
 {drafts_block}
 
 YOUR JUDGING PROCEDURE
-1. Read {charter_read_desc()}, existing state files ({ref_state_reads}), ALL THREE draft files listed above, and ONLY the exact referenced definitions/theorems needed to verify them.
-2. Compare all three ruthlessly:
+1. Read {charter_read_desc()}, existing state files ({ref_state_reads}), ALL {n_angles} draft files listed above, and ONLY the exact referenced definitions/theorems needed to verify them.
+2. Compare all drafts ruthlessly:
    - Did the **Skeptic** break the claim or expose a sharp counterexample / subtle trap / necessary hypothesis? (A verified counterexample beats a flawed proof immediately!)
    - Did the **Conceptual/Literature Reframer** discover an organizing notion (intuitive/spatial OR an established literature concept with exact comparison), spot disguised prior art, or weaken hypotheses dramatically?
    - Did the **Direct Builder** supply a rock-solid proof that can be stated cleanly in the Reframer's organizing concept?
-3. Synthesize or select ONLY the **single sharpest winning result** and write ONE clean, self-contained final note (<= 250 lines, zero `\\label{{}}` tags, no hype-naming, honest atomic axiom count, target equation/prototype upfront, 1-2 canonical toy examples, explicit trap flags, and inline-justified proof chains) to `{notes_dir}/{today}_cycle-{cycle}_<short-slug>.md`, including a concise `## Referee Verdict` section at the bottom — UNLESS all three angles yield `SLOP_DISCARD`, in which case write NO final note.
-4. **MANDATORY CLEANUP:** Delete ALL THREE temporary draft files (`{", ".join(draft_paths_to_clean)}`) so zero draft litter remains!
+3. Synthesize or select ONLY the **single sharpest winning result** and write ONE clean, self-contained final note (target `<= ~350` lines; split rather than stuffing proofs into giant single-line paragraphs; zero `\\label{{}}` tags, no hype-naming, honest atomic axiom count, target equation/prototype upfront, 1-2 canonical toy examples, explicit trap flags, `[CITES: Author Year]` on external theorems, and inline-justified modular proof chains) to `{notes_dir}/{today}_cycle-{cycle}_<short-slug>.md`, including a concise `## Referee Verdict` section at the bottom — UNLESS all angles yield `SLOP_DISCARD`, in which case write NO final note.
+4. **MANDATORY CLEANUP:** Delete ALL temporary draft files (`{", ".join(draft_paths_to_clean)}`) so zero draft litter remains!
 5. Set `winning_angle` to `"direct"`, `"skeptic"`, `"concept"`, `"hybrid"`, or `"none_discarded"`, and `kept_note_path` to the final kept note path (or `""` if discarded).
 """
             else:
@@ -1320,7 +1379,7 @@ TWO-AXIS AUDIT (STRICT!)
    - **Concise Rendered-LaTeX `chat_update` (MANDATORY — 3-4 short bullets, <= ~180 words total!):**
      Write in clean **paper-introduction style** with **STRICT RENDERED LaTeX** (`$...$` inline, `$$...$$` displayed on its own line; remember in JSON strings to escape backslashes as `\\\\`, e.g. `"$\\\\mathcal{{C}} \\\\simeq \\\\mathcal{{D}}$"`!). **NEVER wrap math expressions or raw Unicode/underscore hybrids (like `` `A_{{i}}^{{j}}` ``) in backtick code spans!** Keep to at most 3-4 clean symbols (NO multi-superscript symbol zoos, NO coined Title-Case buzzwords, NO bare internal codes or `\\label{{}}` tags). Cover concisely:
      - **Question & idea:** Project question + organizing concept (1-2 short sentences).
-     - **Verified result or counterexample:** Headline theorem/chain/minimal witness + 1-sentence structural takeaway, flagging key assumptions and attribution (`[KNOWN / BACKGROUND]` vs. new).
+     - **Verified result or counterexample:** Headline theorem/chain/minimal witness + 1-sentence structural takeaway, flagging key assumptions and attributing any imported literature object/theorem inline (`Author Year` — NEVER cite `Cycle N` alone for prior art!).
      - **Status & next:** What this settles or the exact missing implication left open.
 
 STATE UPDATE (DO NOT RUN GIT — PYTHON COMMITS AUTOMATICALLY!)
@@ -1331,10 +1390,10 @@ STATE UPDATE (DO NOT RUN GIT — PYTHON COMMITS AUTOMATICALLY!)
 """
 
             try:
-                referee_res = await agent(
+                referee_res = await run_agent_with_retry(
                     referee_prompt,
-                    schema=REFEREE_SCHEMA,
-                    role=f"Cycle {cycle} Adversarial Referee ({track_label})",
+                    REFEREE_SCHEMA,
+                    f"Cycle {cycle} Adversarial Referee ({track_label})",
                 )
                 consecutive_errors = 0
                 cycles_since_meta += 1
@@ -1733,10 +1792,10 @@ TASK
             print(json.dumps(payload, indent=2))
 
         else:
-            # Optional Cold Adversarial Prior-Art Auditor on runs with >= 4 cycles this session
+            # Cold Adversarial Prior-Art Auditor on runs with >= 4 cycles this session
             cycles_done_this_session = max(0, cycle - session_start_cycle_offset)
             prior_art_res = None
-            if cycles_done_this_session >= 4 and not synthesize_only:
+            if cycles_done_this_session >= 4:
                 phase(f"Adversarial Prior-Art & Novelty Audit ({track_label})")
                 log(
                     f"Running end-of-session Adversarial Prior-Art Auditor "
@@ -1761,10 +1820,10 @@ TASK (fast & focused — target <= 8 minutes!)
 5. {lit_rules_str} If you find genuinely relevant prior papers not yet cached, append concise entries to `references/LITERATURE.md` (do NOT edit `{brief_path}` or run `git`).
 """
                 try:
-                    prior_art_res = await agent(
+                    prior_art_res = await run_agent_with_retry(
                         prior_art_prompt,
-                        schema=PRIOR_ART_SCHEMA,
-                        role=f"Adversarial Prior-Art Auditor ({track_label})",
+                        PRIOR_ART_SCHEMA,
+                        f"Adversarial Prior-Art Auditor ({track_label})",
                     )
                     merge_pdfs(prior_art_res.get("requested_pdfs", []))
                     git_commit_track_files(
@@ -1840,7 +1899,7 @@ TASK 1 — WRITE A CONCISE, SELECTIVE, STATE-FIRST `{brief_path}` (<= ~1,100 WOR
    - **1. Current Mathematical Picture (State-First, Selective Narrative):** 2-3 thematic threads (short crisp bullets, `<= ~70` words per bullet — NOT a cycle diary!), each covering:
      - *Question & motivating prototype/equation*
      - *Organizing concept* (clean inline-bound LaTeX + 1-phrase glosses)
-     - *Sharpest current theorem/counterexample, key ambient assumptions, subtle traps, & exact prior-art attribution*
+     - *Sharpest current theorem/counterexample, key ambient assumptions, subtle traps, & explicit inline prior-art attribution (`Author Year` on first mention, separating imported objects/results from native derivations and new extensions — never cite `Cycle N` alone for prior work!)*
    - **2. Referee-Verified Results & Counterexamples:** Strictly ONLY current `VERIFIED` and `REFUTED` headline findings (1-2 crisp sentences each, noting `[APPARENTLY NEW]` / `[EXTENDS ...]` / `[KNOWN / RECOVERED]` where audited) with clickable links to their notes in `{notes_dir}/`.
    - **3. Open Gaps, `NEEDS_RECAST` Items & Remaining `[ESCALATE: CARBON]` Cruxes:** State each open gap by naming the *exact missing implication/inclusion* and precisely where the current proof mechanism stalls.
    - **4. Requested PDFs (Drop into `references/`)** *(omit section only if empty)*: Any paywalled/missing papers from this session, the Prior-Art Auditor, or `references/LITERATURE.md` with exact citation, DOI/link, and why needed.
@@ -1860,9 +1919,9 @@ TASK 3 — DO NOT RUN GIT
 """
 
             try:
-                synth_res = await agent(
+                synth_res = await run_agent_with_retry(
                     synth_prompt,
-                    schema=SYNTH_SCHEMA,
+                    SYNTH_SCHEMA,
                     role=f"Session Synthesizer ({track_label})",
                 )
                 cleanup_tmp_checks()
