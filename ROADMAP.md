@@ -25,6 +25,10 @@ Tracks post-December feature ideas and recently completed milestones for **Machi
 
 ---
 
+## Recently Shipped — v0.4.5
+
+- **Selective Step 0 sparring-lead harvest into `IDEA_BACKLOG.md` (`AGENTS.md` §6, `SKILL.md`, `IDEA_BACKLOG.template.md`):** Keep live chat sparring lightweight (no automatic file edits per message mid-sparring), and harvest only **surviving** unpursued hypotheses/directions (skipping hunches already ruled out during conversation) into `IDEA_BACKLOG.md` (`[OPEN]` / `[HUMAN]`) automatically at Step 0 before Cycle 1 starts.
+
 ## Recently Shipped — v0.4.4
 
 - **Direct-chat Q&A inline attribution rule (`AGENTS.md` §1 & §7, `cycle_workflow.py`, `SKILL.md`):** Require inline originator attribution (`Author Year`) on first mention in *all* direct chat Q&A, intuitive walkthroughs, and figures (never waiting to be asked, never citing `Cycle N` alone for imported objects/results, and explicitly separating `[IMPORTED / LITERATURE]` vs. `[NATIVELY DERIVED]` vs. `[OUR EXTENSION]`).

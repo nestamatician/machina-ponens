@@ -1,18 +1,13 @@
-"""Time-boxed, fresh-context pure-mathematics research workflow for Machina Ponens (v0.4.4).
+"""Time-boxed, fresh-context pure-mathematics research workflow for Machina Ponens (v0.4.5).
 
 Runs via `run_workflow(ScriptPath=..., Args=...)`.
-Key v0.4.4 improvements (building on v0.4.3):
-  - Prior-Art Auditor trigger fix: runs whenever `cycles_done_this_session >= 4`,
-    even when ending via `synthesize_only=True` (< 25m remaining or manual wrap-up).
-  - Transient transport retry + 2-of-3 Tournament fallback: brief transport errors
-    retry once cleanly, and if 2 of 3 Tournament angles succeed the Referee still
-    judges the surviving drafts instead of discarding the cycle.
-  - Unpacked, modular working-note proofs (`<= ~350` lines instead of dense single-line
-    paragraphs; external classical theorems flagged `[CITES: Author Year]`).
-  - Inline literature attribution in chat/briefs (never cite `Cycle N` alone for
-    imported objects/results) + strict top-level `references/*.pdf` git filter.
-  - Preserves all v0.4.3 exposition budgets, strict rendered LaTeX, `HH:MM` timestamps,
-    Python hang guards, per-session cycle caps, and opt-in `Auto-push on session end`.
+Key v0.4.5 refinements (on top of v0.4.4):
+  - Pairs with Step 0 pre-run selective harvesting of surviving chat sparring leads into
+    `IDEA_BACKLOG.md` (`[OPEN]` / `[HUMAN]`).
+  - Retains all v0.4.4 fixes: Prior-Art Auditor on `synthesize_only=True`, transient
+    transport retry + 2-of-3 Tournament fallback, unpacked modular working-note proofs,
+    inline direct-chat attribution, top-level `references/*.pdf` filter, exposition
+    budgets, `HH:MM` timestamps, Python hang guards, and opt-in `Auto-push on session end`.
 """
 
 import asyncio
@@ -962,7 +957,7 @@ else:
         ]
 
         log(
-            f"Starting research-cycle v0.4.4 | track={track_label} | mode={active_mode_in} "
+            f"Starting research-cycle v0.4.5 | track={track_label} | mode={active_mode_in} "
             f"| strategy={strategy} (active={active_strategy}) "
             f"| rem={(session_deadline_epoch - start_time) / 60.0:.0f}m "
             f"| meta_every={meta_interval_cycles}c/{meta_interval_minutes:.0f}m "

@@ -1,10 +1,10 @@
 ---
 name: research-cycle
 description: >-
-  Core Machina Ponens v0.4.4 runbook for conceptual pure-mathematics research:
+  Core Machina Ponens v0.4.5 runbook for conceptual pure-mathematics research:
   project/track initialization (with one-time git/auto-push setup), pre-run
-  CONCEPT_GUIDE.md harvest, immediate charter steer persistence, lightweight
-  Step 0 conceptual/taxonomy refresh, interactive or zero-question launches
+  CONCEPT_GUIDE.md and IDEA_BACKLOG.md sparring harvest, immediate charter steer
+  persistence, lightweight Step 0 conceptual/taxonomy refresh, interactive or zero-question launches
   (Tournament, Adaptive, or Standard), timestamped (HH:MM) rendered-LaTeX cycle
   updates, in-Python track-scoped commits + opt-in auto-push, Meta-Strategist
   novelty & cleanup steering, automatic Gemini 4 Carbon High escalations,
@@ -13,7 +13,7 @@ description: >-
 disable-slash-command: true
 ---
 
-# Machina Ponens — Core Research-Cycle Runbook (v0.4.4)
+# Machina Ponens — Core Research-Cycle Runbook (v0.4.5)
 
 This runbook powers **`/machina-ponens`** (interactive menus) and the zero-question queue presets (**`/mp-day`**, **`/mp-overnight`**, **`/mp-deepen`**, **`/mp-explore`**).
 
@@ -26,11 +26,12 @@ This runbook powers **`/machina-ponens`** (interactive menus) and the zero-quest
    - Look back over any user messages since the previous run and route each type to the right file:
      - **Clarifying questions / Q&A explanations** → append crisp paper-introduction entries with **rendered LaTeX** (`$...$` / `$$...$$`) to `CONCEPT_GUIDE.md` (at repo root or `auto_notes/tracks/<track>/CONCEPT_GUIDE.md`; create from `./resources/CONCEPT_GUIDE.template.md` if missing). Remember: routine cycle Explorers and Referees do **not** read `CONCEPT_GUIDE.md`!
      - **Standing conceptual framings, taste preferences, axiom-hygiene rules, or scope constraints** → append **immediately** under `## Standing User Steers & Framing` in **`TRACK_CHARTER.md`** (or `PROJECT_CHARTER.md` for root tracks), which *every* fresh cycle and future chat reads on Turn 1, AND summarize them in `start_context`!
+     - **Surviving sparring leads (unpursued conjectures, directions, or open questions raised in chat)** → selectively harvest only ideas that **survived** the conversation (skipping hunches already ruled out during sparring) into **`IDEA_BACKLOG.md`** (`[OPEN]` tagged `[HUMAN]`; create from `./resources/IDEA_BACKLOG.template.md` if missing) so Meta-Strategist and Step 2 menus surface them automatically without cluttering every sparring turn.
 3. **Quick conceptual & taxonomy refresh on existing tracks (zero extra subagent!):**
    - When starting or resuming a run on a track that **already has a populated `RESEARCH_STATE.md`** (e.g. `≥ 2` prior cycles), take one quick pass (~15s) over `RESEARCH_STATE.md` before launching Cycle 1:
      - Replace accumulated **coined Title-Case buzzwords** and **multi-superscript symbol zoos** with calm standard mathematical terminology and clean minimal LaTeX (breaking taxonomy inertia upfront!).
      - Prune clearly superseded intermediate statements and keep rows concise (`<= 250` lines total).
-   - Commit any Step 0 updates (`CONCEPT_GUIDE.md`, `PROJECT_CHARTER.md` / `TRACK_CHARTER.md`, `RESEARCH_STATE.md`) cleanly on `main` using explicit path staging (if git repo; never push).
+   - Commit any Step 0 updates (`CONCEPT_GUIDE.md`, `IDEA_BACKLOG.md`, `PROJECT_CHARTER.md` / `TRACK_CHARTER.md`, `RESEARCH_STATE.md`) cleanly on `main` using explicit path staging (if git repo; never push).
 
 ---
 
