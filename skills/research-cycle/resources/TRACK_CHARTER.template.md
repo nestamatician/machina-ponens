@@ -1,17 +1,18 @@
 # Track Charter: <Track Name>
 
-> Specializes and overrides root `PROJECT_CHARTER.md` for this specific research strand (`auto_notes/tracks/<track>/`).
+> Specializes and overrides root `PROJECT_CHARTER.md` for this specific research strand (`auto_notes/tracks/<track>/`). Inside all committed Markdown files, use **portable file-relative forward-slash links** (never `file:///` or OS-absolute paths).
 
-## 1. Strand Vision & Why We Care
-<!-- 3-6 lines in paper-introduction style: What core question does this strand answer, and what would count as a genuine conceptual breakthrough here (as opposed to a technical tangent)? -->
-- Core question: ...
-- Why it matters / target paper story: ...
+## 1. Strand Vision & Novelty Frontier
+<!-- 4-8 lines in paper-introduction style: What core question does this strand answer, what is already known, and what would count as a genuine conceptual breakthrough? -->
+- **Core question & target paper story:** ...
+- **Known baseline (do NOT spend cycles trivially re-translating):** <!-- Name the 2-3 closest prior papers (Author Year) and what they already prove once conservative wrappers are peeled off. --> ...
+- **Original frontier (target new concept, nontrivial bridge, or theorem):** ...
 
-## 2. Strand-Specific Conventions & Toy Test Cases
-- **Logic / Foundations:** Inherit from `PROJECT_CHARTER.md` *(or explicitly override here, e.g., constructive/point-free required)*.
-- **Standing notation & key definitions (paper-introduction style, rendered LaTeX):**
+## 2. Strand-Specific Conventions & Concrete Test Prototypes
+- **Primary setting & logic (core-first):** Inherit from `PROJECT_CHARTER.md` *(or explicitly override here, e.g., constructive/point-free required)*.
+- **Canonical ambient object(s) & standing notation (paper-introduction style, rendered LaTeX):**
   - ...
-- **Standard sanity-check toy models for this strand:**
+- **Concrete sanity-check & separating-witness prototypes for this strand:**
   - ...
 
 ## 3. Strand File Map (Protected `.tex` Files & Key Inputs)
@@ -19,14 +20,15 @@
 
 | Relative Path | Role | Where key definitions / results live |
 | :--- | :--- | :--- |
-| `<relative/path.tex>` | Protected manuscript/draft | Key sections / line ranges |
-| `references/LITERATURE.md` | Shared cached literature digest | Check before web searches |
+| `../../../<path.tex>` | Protected manuscript/draft | Key sections / line ranges |
+| `../../../references/LITERATURE.md` | Shared compact literature index | Check before web searches; read PDFs via `read_file` |
 
 ## 4. Strand Boundaries & Known Red Herrings
-- **Out of scope / tangents to avoid:** ...
+- **Out of scope / premature generalizations to avoid:** ...
 - **Approaches already tried or rejected:** ...
 
-## 5. Track Git Override & Standing User Steers
+## 5. Track Git Sync Override
 - **Auto-push on session end:** inherit *(inherit from `PROJECT_CHARTER.md`, or explicitly override with `yes` / `no` for this track)*
-- **Standing user steers & framing:**
-  - *(Mid-run user taste rules, conceptual framings, and standing constraints for this track are appended here immediately so every fresh cycle and future chat inherits them.)*
+
+## 6. Standing User Steers & Framing
+- *(Mid-run user taste rules, notation conventions, conceptual framings, and standing constraints for this track are appended here immediately so every fresh cycle and future chat inherits them on Turn 1.)*

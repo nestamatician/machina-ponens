@@ -1,8 +1,8 @@
 {
   "name": "machina-ponens",
   "displayName": "Machina Ponens",
-  "description": "Antigravity harness for conceptual pure-mathematics research: 3-angle parallel tournaments, adaptive marathon pacing, two-tier novelty/prior-art auditing, adversarial refereeing, and concise rendered-LaTeX briefs.",
-  "version": "0.4.5",
+  "description": "Antigravity harness for conceptual pure-mathematics research: 3-angle parallel tournaments, adaptive pacing, functorial-peeling novelty & concept-invention steering, adversarial refereeing, portable cross-OS notes, and rendered-LaTeX briefs.",
+  "version": "0.4.6",
   "suggestedPrompts": [
     "/machina-ponens",
     "/mp-day",

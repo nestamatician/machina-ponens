@@ -1,19 +1,19 @@
 ---
 name: research-cycle
 description: >-
-  Core Machina Ponens v0.4.5 runbook for conceptual pure-mathematics research:
-  project/track initialization (with one-time git/auto-push setup), pre-run
-  CONCEPT_GUIDE.md and IDEA_BACKLOG.md sparring harvest, immediate charter steer
-  persistence, lightweight Step 0 conceptual/taxonomy refresh, interactive or zero-question launches
-  (Tournament, Adaptive, or Standard), timestamped (HH:MM) rendered-LaTeX cycle
-  updates, in-Python track-scoped commits + opt-in auto-push, Meta-Strategist
-  novelty & cleanup steering, automatic Gemini 4 Carbon High escalations,
-  end-of-session Adversarial Prior-Art Auditor, IDEA_BACKLOG.md, and concise
-  word-budgeted state-first SESSION_BRIEF.md handoff.
+  Core Machina Ponens v0.4.6 runbook for conceptual pure-mathematics research:
+  project/track initialization (with pre-flight foundational literature gate,
+  HANDOVER/PDF ingest, and one-time git/auto-push setup), Step 0 sparring
+  harvest & taxonomy refresh, Tournament/Adaptive/Standard launches with
+  explicit Cwd and compaction-safe session state, timestamped (HH:MM)
+  rendered-LaTeX cycle updates with novelty/framework-role/commit badges,
+  two-layer portable relative links, Meta-Strategist repackaging-drift
+  unsticking, Gemini 4 Carbon High escalations, cold Prior-Art Auditor (>= 2
+  cycles), and state-first SESSION_BRIEF.md handoffs.
 disable-slash-command: true
 ---
 
-# Machina Ponens — Core Research-Cycle Runbook (v0.4.5)
+# Machina Ponens — Core Research-Cycle Runbook (v0.4.6)
 
 This runbook powers **`/machina-ponens`** (interactive menus) and the zero-question queue presets (**`/mp-day`**, **`/mp-overnight`**, **`/mp-deepen`**, **`/mp-explore`**).
 
@@ -21,143 +21,119 @@ This runbook powers **`/machina-ponens`** (interactive menus) and the zero-quest
 
 ## Step 0: Guard Duplicates, Route User Feedback & Quick Taxonomy Refresh
 
-1. **Anti-duplicate safety check:** Before starting or resuming a run (especially after any server-restart notice), call `manage_task(Action="list")` to confirm no `research-cycle` workflow task is already running for this track. Never launch a duplicate run while one is active!
-2. **Route between-run user messages immediately (NEVER park standing steers only in `CONCEPT_GUIDE.md`!):**
-   - Look back over any user messages since the previous run and route each type to the right file:
-     - **Clarifying questions / Q&A explanations** → append crisp paper-introduction entries with **rendered LaTeX** (`$...$` / `$$...$$`) to `CONCEPT_GUIDE.md` (at repo root or `auto_notes/tracks/<track>/CONCEPT_GUIDE.md`; create from `./resources/CONCEPT_GUIDE.template.md` if missing). Remember: routine cycle Explorers and Referees do **not** read `CONCEPT_GUIDE.md`!
-     - **Standing conceptual framings, taste preferences, axiom-hygiene rules, or scope constraints** → append **immediately** under `## Standing User Steers & Framing` in **`TRACK_CHARTER.md`** (or `PROJECT_CHARTER.md` for root tracks), which *every* fresh cycle and future chat reads on Turn 1, AND summarize them in `start_context`!
-     - **Surviving sparring leads (unpursued conjectures, directions, or open questions raised in chat)** → selectively harvest only ideas that **survived** the conversation (skipping hunches already ruled out during sparring) into **`IDEA_BACKLOG.md`** (`[OPEN]` tagged `[HUMAN]`; create from `./resources/IDEA_BACKLOG.template.md` if missing) so Meta-Strategist and Step 2 menus surface them automatically without cluttering every sparring turn.
+1. **Anti-duplicate safety check:** Before starting or resuming a run (especially after a server restart or VPN/network error), call `manage_task(Action="list")` to confirm no `research-cycle` workflow task is already running on this track. Never launch a duplicate run!
+2. **Route between-run user messages immediately (use portable file-relative forward-slash links inside ALL repo files — never `file:///`!):**
+   - **Clarifying questions / Q&A explanations** → append concise (`<= ~250` words) paper-introduction entries with **rendered LaTeX** (`$...$` / `$$...$$`) and inline `Author Year` attribution to `CONCEPT_GUIDE.md` (at repo root or `auto_notes/tracks/<track>/CONCEPT_GUIDE.md`; create from `./resources/CONCEPT_GUIDE.template.md` if missing; consolidate/archive if `> 30` KB). Routine cycle agents do **not** read `CONCEPT_GUIDE.md`.
+   - **Standing conceptual framings, taste preferences, notation rules, or scope boundaries** → append **immediately** under `## 6. Standing User Steers & Framing` in **`TRACK_CHARTER.md`** (or `PROJECT_CHARTER.md` for root/global steers), AND summarize them in `start_context`!
+   - **Surviving sparring leads (unpursued conjectures, candidate objects, or open questions raised in chat)** → selectively harvest only ideas that **survived** sparring (skipping discarded hunches) into **`IDEA_BACKLOG.md`** (`[OPEN]` tagged `[HUMAN]`; keep `<= ~1,200` words / ~15 open items, collapsing `[DONE]`/`[DROPPED]` to 1-line archive titles). Python automatically injects `[OPEN]`/`[HUMAN]` items into `TargetPicker` and `StandardExplorer` from Cycle 1!
 3. **Quick conceptual & taxonomy refresh on existing tracks (zero extra subagent!):**
-   - When starting or resuming a run on a track that **already has a populated `RESEARCH_STATE.md`** (e.g. `≥ 2` prior cycles), take one quick pass (~15s) over `RESEARCH_STATE.md` before launching Cycle 1:
-     - Replace accumulated **coined Title-Case buzzwords** and **multi-superscript symbol zoos** with calm standard mathematical terminology and clean minimal LaTeX (breaking taxonomy inertia upfront!).
-     - Prune clearly superseded intermediate statements and keep rows concise (`<= 250` lines total).
-   - Commit any Step 0 updates (`CONCEPT_GUIDE.md`, `IDEA_BACKLOG.md`, `PROJECT_CHARTER.md` / `TRACK_CHARTER.md`, `RESEARCH_STATE.md`) cleanly on `main` using explicit path staging (if git repo; never push).
+   - When `RESEARCH_STATE.md` already has `>= 2` prior cycles, do a quick ~15s pass before Cycle 1:
+     - Ensure Section 1 has a compact **Canonical Ambient Objects** table (`Symbol | Concrete 1-line definition | [CHARTER-NATIVE] / [IMPORTED: Author Year] / [MODIFIED VARIANT]`).
+     - Replace coined Title-Case buzzwords, promotional labels (*"flagship"*, *"capstone"*), and symbol zoos with standard mathematical prose; prune superseded statements to keep `RESEARCH_STATE.md <= ~1,800` words (`<= 250` lines, `<= 50` words/bullet).
+     - If `references/LITERATURE.md` exceeds `40` KB, ensure `## 1. Requested PDFs` sits at the TOP so requests never truncate.
+   - *(Local commit note: `cycle_workflow.py` automatically sanitizes links and commits any dirty Step 0 track files + `PROJECT_CHARTER.md` right at startup! Only run an explicit path-staged `git commit` yourself if you are editing files without launching `cycle_workflow.py`.)*
 
 ---
 
-## Step 1: Check Charters, One-Time Git/Auto-Push Setup & Track
+## Step 1: Check Charters, Pre-Flight Literature Gate, One-Time Git Setup & Track
 
-Inspect the workspace root for `.git/`, `PROJECT_CHARTER.md`, `references/LITERATURE.md`, root `RESEARCH_STATE.md`, and any existing tracks under `auto_notes/tracks/*/`.
+Inspect the workspace root `<repo_root>` for `.git/`, `PROJECT_CHARTER.md`, `references/LITERATURE.md`, `references/*.pdf`, root `RESEARCH_STATE.md`, and `auto_notes/tracks/*/`.
 
-### A. Shared Repo Files (`PROJECT_CHARTER.md`, `references/LITERATURE.md`) & One-Time Git Setup
-- If `PROJECT_CHARTER.md` is missing (or the user asked to initialize/re-initialize the repo):
-  1. Survey the workspace cheaply (folders, `.tex` files, existing notes, `references/`). **Never load massive `.tex` files wholesale** — extract section headings or small slices to build a clean relative-path **File Map**.
-  2. **One-time git & auto-push check (ask ONLY during initial project creation — never on subsequent runs!):**
-     - If not in Mode A zero-question preset, include in the init `ask_question` call (combined with Step 2 if applicable):
-       - *(Only if `.git/` is missing)* **Initialize a local git repo + safe `.gitignore`?** (`(Recommended) Yes — run git init and exclude .running.lock, _draft_cycle-*, _tmp_*.py, LaTeX aux & built PDFs` / `No — keep folder untracked for now`)
-       - **Auto-push committed Machina Ponens notes to git remote at end of each session?** (`(Recommended) No — keep commits local (safest for shared or public repos)` / `Yes — safe fast-forward git push once after SESSION_BRIEF.md (private solo repos)`)
-     - In Mode A zero-question preset on a brand-new repo, default to `Auto-push on session end: no` (safe default).
-  3. Read `./resources/PROJECT_CHARTER.template.md` and write `PROJECT_CHARTER.md` (listing all `.tex` files as **Protected by default**, noting classical vs. constructive logic, and recording `Auto-push on session end: yes/no`).
-- If `references/LITERATURE.md` is missing, scaffold it from `./resources/LITERATURE.template.md` (creating `references/` if needed).
+### A. Shared Repo Files, Pre-Flight Foundational Literature Gate & One-Time Git Setup
+- **Normalize newly dropped PDFs:** If the user dropped raw PDFs into `references/`, rename unformatted filenames cleanly to `references/Author_Year_ShortTitle.pdf` (git-staging any rename if already tracked) and read central ones natively with `read_file` (never `pypdf`).
+- If `PROJECT_CHARTER.md` is missing (or the user asked to initialize/re-initialize):
+  1. Survey workspace folders, `.tex` headings/slices (**never** read massive `.tex` files wholesale), and `references/`.
+  2. **Pre-Flight Foundational Literature Gate (on brand-new projects/tracks):**
+     - Identify the **2–3 closest foundational prior papers** (`Author Year`) for the project's topic (via local `references/` + targeted web/arXiv search).
+     - Download core open-access arXiv PDFs (`< 15` MB, never HTML paywalls) into `references/Author_Year_ShortTitle.pdf`; list paywalled foundational papers under `## 1. Requested PDFs` at the **TOP** of `references/LITERATURE.md` right at launch.
+     - Populate **`Known baseline`** (what those papers already prove once conservative wrappers are peeled off) and **`Original frontier`** (what new concept, nontrivial bridge, or theorem we aim to discover) in Section 1 of the Charter!
+  3. **One-time git & auto-push check (ask ONLY during initial project creation in interactive Mode B):**
+     - *(Only if `.git/` is missing)* **Initialize a local git repo + safe `.gitignore`?** (`(Recommended) Yes — git init + .gitattributes (LF) + ignore .running.lock, .session_state.json, _draft_cycle-*, _tmp_*.py, tmp_*.py, LaTeX aux & built PDFs` / `No — keep untracked`)
+     - **Auto-push committed Machina Ponens notes to git remote at end of each session?** (`(Recommended) No — keep commits local (safest for shared/public repos)` / `Yes — plain fast-forward git push once after SESSION_BRIEF.md (private solo repos; prefer SSH remote)`)
+     - In Mode A zero-question preset on a brand-new repo, default to `Auto-push on session end: no`.
+  4. Write `PROJECT_CHARTER.md` from `./resources/PROJECT_CHARTER.template.md` (marking all `.tex` files **Protected by default**).
+- If `references/LITERATURE.md` is missing, scaffold it from `./resources/LITERATURE.template.md`.
 
-### B. Track Selection & Optional Per-Track `TRACK_CHARTER.md`
-- **Single-topic repos** use root layout (`track = ""` → `RESEARCH_STATE.md`, `RESULTS.tsv`, `SESSION_BRIEF.md`, `IDEA_BACKLOG.md`, `CONCEPT_GUIDE.md`, `auto_notes/`).
-- **Multi-topic repos** use named tracks (`track = "<kebab-slug>"` → `auto_notes/tracks/<track>/TRACK_CHARTER.md`, `RESEARCH_STATE.md`, `RESULTS.tsv`, `SESSION_BRIEF.md`, `IDEA_BACKLOG.md`, `CONCEPT_GUIDE.md`, `notes/`, `briefs/`).
-- **How to resolve `track`:**
-  - If specified in the prompt (e.g., `track: strassen`), or clearly established earlier in this active chat, use it immediately without asking.
-  - Otherwise, if running in **zero-question preset mode** (`/mp-*` or user wrote `go` / `no questions`): use the active chat's existing track, or root if root `RESEARCH_STATE.md` exists, or the sole track under `auto_notes/tracks/` if only one exists.
-  - Otherwise (interactive `/machina-ponens`): if existing tracks exist under `auto_notes/tracks/` or root `RESEARCH_STATE.md` exists alongside a new chat topic, ask via `ask_question` which track to use (or create a new named track).
-- **Scaffold missing track files** from `./resources/`:
-  - For a named track, create `auto_notes/tracks/<track>/TRACK_CHARTER.md` from `./resources/TRACK_CHARTER.template.md` tailored to that strand's vision, File Map, toy models, and `Auto-push on session end: inherit` (or explicit override).
-  - Create missing `RESEARCH_STATE.md`, `RESULTS.tsv`, `IDEA_BACKLOG.md`, and `CONCEPT_GUIDE.md` in the track folder.
-  - If inside an active topic chat, distill the thread's settled results, open gaps, and questions into `RESEARCH_STATE.md`.
-  - **Commit newly initialized charter & scaffold files cleanly on `main`** using explicit path staging (`git add -- <created_files>` and `git commit -m "chore: initialize Machina Ponens (<track or root>)" -- <created_files>` — never push, never stage `.tex` or locally compiled PDFs!).
+### B. Track Selection, `HANDOVER.md` Ingest & Track Scaffolding
+- **Single-topic repos:** `track = ""` (root layout). **Multi-topic repos:** `track = "<kebab-slug>"` under `auto_notes/tracks/<track>/`.
+- **Resolve `track`:** Use explicit `track: <name>` or active chat track immediately; in Mode A zero-question presets, fall back to root if root `RESEARCH_STATE.md` exists or the sole track under `auto_notes/tracks/`; in Mode B interactive, ask via `ask_question` only when ambiguous.
+- **Scaffold & `HANDOVER.md` ingest:** Create missing `TRACK_CHARTER.md` (with `Known baseline` + `Original frontier`), `RESEARCH_STATE.md`, `RESULTS.tsv`, `IDEA_BACKLOG.md`, and `CONCEPT_GUIDE.md` from `./resources/` using portable file-relative links. If a `HANDOVER.md` exists in the track/repo (or prior chat messages set up the problem), distill its goals, baseline, canonical ambient objects, and open leads into `TRACK_CHARTER.md`, `RESEARCH_STATE.md`, and `IDEA_BACKLOG.md`.
 
 ---
 
 ## Step 2: Gather Parameters (Interactive `/machina-ponens` vs. Zero-Question Presets)
 
 ### Mode A — Zero-Question Launch (`/mp-day`, `/mp-overnight`, `/mp-deepen`, `/mp-explore`, OR prompt contains `go` / `no questions` / `use defaults`)
-**Do NOT call `ask_question`!** Start immediately with the preset defaults (applying any inline overrides written after the slash command, such as `Option B`, `6h`, `24h`, `until 8am`, `adaptive`, `standard`, `tournament`, `carbon: off`, `carbon: generous`, `track: strassen`, or a custom focus):
-- Default direction if omitted: **Option A** from the track's latest `SESSION_BRIEF.md` if present, otherwise `"Auto-pick the highest-leverage open node in RESEARCH_STATE.md"`.
+**Do NOT call `ask_question`!** Launch immediately with preset defaults plus any inline overrides (`Option B`, `6h`, `24h`, `until 8am`, `adaptive`, `standard`, `tournament`, `carbon: off`, `carbon: generous`, `track: ...`, or custom focus). Default direction if omitted: **Option A** from `SESSION_BRIEF.md`, otherwise `"Auto-pick the highest-leverage open frontier in RESEARCH_STATE.md / IDEA_BACKLOG.md"`.
 
 ### Mode B — Interactive Menus (`/machina-ponens` without `go`)
-Combine all missing parameters into a single `ask_question` call so the user never has to memorize flags:
-1. **Mode** (if unspecified):
-   - `(Recommended) Balanced — mix conceptual development, proving, and natural follow-ups`
-   - `Explore — creative breadth: new adjunctions, unexpected links, literature, streamlining`
-   - `Deepen — focused hammering: gap-closing, hypothesis weakening, recasting clunky characterizations`
-2. **Cycle Strategy** (if unspecified):
-   - `(Recommended) Tournament — 3 parallel angles (Direct Builder + Skeptic/Counterexample + Conceptual/Literature) -> Referee picks sharpest winner`
-   - `Adaptive — 3-Angle Tournament for opening 2-3 cycles to lock in the conceptual base, then automatic Standard + Meta-Strategist switching (ideal for 8h-24h marathons)`
-   - `Standard — 1 Explorer -> 1 Adversarial Referee per cycle (lighter token usage; Referee repairs minor errata inline)`
-3. **Duration** (if unspecified):
-   - `(Recommended) 4 hours (daytime)`
-   - `Warm-up — 1 full cycle (~35-50 min)`
-   - `8 hours (overnight — includes ~3-cycle/3h Meta-Strategist checkpoints)`
-   - `24 hours (marathon — Meta-Strategist every ~3 cycles/3h; best with a 2-3 item agenda)`
-4. **Automatic Carbon High Escalations** (if unspecified):
-   - `(Recommended) Moderate — up to ~1 per 3-4 hours (1 on 4h, 2 on 8h, 6 on 24h)`
-   - `Generous — up to ~1 per 1.5-2 hours (2 on 4h, 4 on 8h, 12 on 24h)`
-   - `Off (0) — Neon XHigh only; flag [ESCALATE: CARBON] in SESSION_BRIEF.md for manual review`
-5. **Focus / Direction** (if unspecified):
-   - Check the track's `SESSION_BRIEF.md`: if Options `A / B / C` exist, offer those exact 3 titles (concise, rendered LaTeX) + `Auto-pick highest-leverage open node` + `Pick an open item from IDEA_BACKLOG.md`!
-   - Otherwise offer the top 2–3 open nodes from `RESEARCH_STATE.md` / `IDEA_BACKLOG.md` + `Auto-pick highest-leverage open node`.
+Combine all missing parameters into a single `ask_question` call:
+1. **Mode:** `(Recommended) Balanced` / `Explore` / `Deepen`
+2. **Cycle Strategy:** `(Recommended) Tournament (3 parallel angles)` / `Adaptive (2-3 opening Tournament cycles -> Standard + bounded 1-cycle Tournament bursts on gaps/recasts)` / `Standard (1 Explorer -> 1 Referee)`
+3. **Duration:** `(Recommended) 4 hours (daytime)` / `Warm-up — 1 full cycle (~40-60 min)` / `8 hours (overnight)` / `24 hours (marathon)`
+4. **Automatic Carbon High Escalations:** `(Recommended) Moderate (1 on 4h, 2 on 8h, 6 on 24h)` / `Generous (2 on 4h, 4 on 8h, 12 on 24h)` / `Off (0)`
+5. **Focus / Direction:** Offer Options `A / B / C` from `SESSION_BRIEF.md` (rendered LaTeX) + top `[OPEN]`/`[HUMAN]` items from `IDEA_BACKLOG.md` + `Auto-pick highest-leverage open frontier`.
 
 ---
 
-## Step 3: Launch `cycle_workflow.py` & Drive the 1-Cycle Chat-Update Loop
+## Step 3: Launch `cycle_workflow.py` (Always With Explicit `Cwd`!) & Drive the Loop
 
-1. Resolve the absolute path to `./scripts/cycle_workflow.py` inside `skills/research-cycle/` (adjacent to this `SKILL.md`).
+1. Resolve absolute paths to `./scripts/cycle_workflow.py` and the target repository root `<abs_repo_root>`.
 2. Translate parameters:
-   - `Warm-up — 1 full cycle` → `duration_minutes: 25`, `max_session_cycles: 1`, `carbon_budget_remaining: 0` (unless user requested Carbon)
+   - `Warm-up — 1 full cycle` → `duration_minutes: 60`, `max_session_cycles: 1`, `carbon_budget_remaining: 0` (unless requested)
    - `4 hours` → `duration_minutes: 240`, Moderate Carbon = `1`, Generous = `2`
    - `8 hours` → `duration_minutes: 480`, Moderate Carbon = `2`, Generous = `4`
    - `24 hours` → `duration_minutes: 1440`, Moderate Carbon = `6`, Generous = `12`
-   - Custom duration `M` minutes → Moderate Carbon = `max(1, round(M / 210))`, Generous = `max(1, round(M / 110))`.
-   - Always pass `"stop_after_one_cycle": true`, `"meta_interval_minutes": 180`, `"meta_interval_cycles": 3`.
-   - When resuming an existing track, pass `"cycle_offset"` equal to the highest numeric cycle already logged in `RESULTS.tsv` (so new cycles continue monotonically!).
-3. Call `run_workflow(ScriptPath=<abs path to cycle_workflow.py>, Description="Machina Ponens (<track or root>, <strategy>, <mode>, Cycle <next>)", Args={...})`.
-4. Briefly confirm in 2 lines that the session has started (track, strategy, mode, duration, Carbon budget, direction) and end your turn to wait for the cycle to complete.
-5. **Mid-run user steers (NEVER defer!):** If the user sends a message while a cycle is running in the background:
-   - Running cycle agents never edit charters or `CONCEPT_GUIDE.md` — so write any **standing framing, taste rule, or scope constraint** **immediately** into `TRACK_CHARTER.md` (or `PROJECT_CHARTER.md` for root) under `## Standing User Steers & Framing`, and any **Q&A explanation** into `CONCEPT_GUIDE.md`! Never promise *"I'll record this once Cycle k wraps up."*
+   - Custom `M` minutes → Moderate = `max(1, round(M / 210))`, Generous = `max(1, round(M / 110))`
+   - Always pass `"stop_after_one_cycle": true`, `"meta_interval_minutes": 180`, `"meta_interval_cycles": 3`, and `"cycle_offset"` equal to the highest numeric cycle in `RESULTS.tsv` (Python also auto-clamps `cycle_offset` from disk!).
+3. **ALWAYS pass `Cwd="<abs_repo_root>"`:**
+   Call `run_workflow(ScriptPath="<abs_cycle_workflow_py>", Cwd="<abs_repo_root>", Description="Machina Ponens (<track or root>, <strategy>, <mode>, Cycle <next>)", Args={...})`.
+4. Confirm in 2 crisp lines (track, strategy, mode, duration, Carbon budget, direction, any pre-flight `Requested PDFs`) and end your turn.
+5. **Mid-run user steers & operational overrides:**
+   - Write any mathematical steer/notation rule **immediately** into `TRACK_CHARTER.md` / `PROJECT_CHARTER.md` under `## 6. Standing User Steers & Framing` (using portable relative links), and any Q&A into `CONCEPT_GUIDE.md` — never defer!
+   - If the user says *"stop right now"*, kill the running task via `manage_task(Action="kill", TaskId=...)` and run `cycle_workflow.py` with `synthesize_only: true` (`Cwd="<abs_repo_root>"`) so completed cycles still get a clean brief, local commit, and optional push.
+   - If a VPN toggle or network drop interrupted the parent turn (*"hit an error, please keep going"*): call `manage_task(Action="list")` first; if no workflow is running, re-invoke `run_workflow` with `Cwd="<abs_repo_root>"` and the latest `next_args` (`.session_state.json` automatically restores any continuation keys lost to compaction!).
 
-### Step 3A: Handling `"status": "cycle_continue"` (Timestamped, Rendered-LaTeX Chat Update!)
+### Step 3A: Handling `"status": "cycle_continue"` (Timestamped, Badge-Rich Rendered-LaTeX Chat Update!)
 When `run_workflow` returns `"status": "cycle_continue"`:
-1. **Flush any mid-run user messages:** Verify any standing steer sent during the cycle is already written into `TRACK_CHARTER.md` / `PROJECT_CHARTER.md` AND fold it into `next_args["active_direction"]` / `next_args["start_context"]` before launching the next cycle!
-2. Post a crisp, timestamped **3–4 bullet update (`≤ ~180` words)** right in the chat (NEVER pause to ask for input!):
-   - Headline: `**Cycle <k> complete** (<completed_at> · [<verdict>](file:///<abs_note_path>) · <remaining_minutes>m left)` *(if `strategy == "adaptive"` and `active_strategy` switched, append `· next: standard` or `· next: tournament`)*
-   - **STRICT RENDERED LaTeX & ATTRIBUTION CHECK:** Before printing `chat_update`, ensure **every** mathematical expression, category, subscript/superscript, and formula uses proper LaTeX (`$...$` inline, `$$...$$` displayed) — **convert any accidentally backticked math spans** (like `` `A_{i}^{j} ≃ B` ``) into rendered LaTeX! Keep max 3–4 clean symbols, zero coined Title-Case buzzwords, zero bare axiom codes or `\label{}` tags, and name any literature originator (`Author Year`) inline on first mention rather than citing `Cycle N` alone for imported objects/results.
-   - If `meta_update` is non-empty, add one concise bullet: `**Meta-Strategist:** <meta_update>` (rendered LaTeX).
-3. **In the exact same turn**, immediately invoke `run_workflow` with `ScriptPath=<cycle_workflow.py>` and `Args=result["next_args"]`, then end your turn to wait for the next cycle.
+1. **Apply any mid-run user steers or schedule overrides to `next_args`:**
+   - Mathematical steer → verify it is saved in `TRACK_CHARTER.md`/`PROJECT_CHARTER.md` and update `next_args["active_direction"]` / `next_args["start_context"]` (`<= 2,000` chars).
+   - *"Wrap up after this cycle"* → set `next_args["synthesize_only"] = True`.
+   - Deadline / strategy / cycle-count change → update `next_args["session_deadline_epoch"]` (+ `duration_minutes`), `next_args["strategy"]` (+ `active_strategy`), or `next_args["max_session_cycles"]`.
+2. Post a crisp **3–4 bullet update (`<= ~180` words)** in chat (NEVER pause to ask for input):
+   - **Headline:** `**Cycle <k> complete** (<completed_at> · [<rigor> / <clarity> · <novelty_verdict> · <framework_role>](file:///<abs_note_path>) · commit \`<commit_sha>\` · <remaining_minutes>m left)` *(append `· next: <active_strategy>` if strategy shifted, and `· ⚠️ uncommitted: <uncommitted_mp_files>` if non-empty)*.
+   - **Exposition & attribution check:** Ensure **100% rendered LaTeX** (`$...$` / `$$...$$`, converting any accidental backticked math spans!), name the **exact ambient object** (with `[OBJECT SWITCH]` if modified), anchor any newly introduced object concretely in 1 plain sentence, spell out multi-letter acronyms on first use, avoid promotional labels, and credit literature originators (`Author Year`) inline on first mention!
+   - If `meta_update` is non-empty, add: `**Meta-Strategist:** <meta_update>`.
+3. **In the exact same turn**, call `run_workflow(ScriptPath="<abs_cycle_workflow_py>", Cwd="<abs_repo_root>", Description=..., Args=next_args)` and end your turn.
 
-### Step 3B: Handling `"status": "pause_for_carbon"` (Focused Automatic Carbon High Escalation via `swarm`)
+### Step 3B: Handling `"status": "pause_for_carbon"` (Automatic Carbon High Escalation via `swarm`)
 When `run_workflow` returns `"status": "pause_for_carbon"`:
-1. Print the cycle's timestamped, rendered-LaTeX `chat_update` (and `meta_update` if any), and state in 1 line that **Gemini 4 Carbon (High)** is now attacking `<node_name>`.
-2. Call `swarm` (explicitly authorized by this skill!) to dispatch **one fresh specialist worker pinned to `gemini-4-carbon-high`**:
-   - Worker name: `carbon-crux-<k>` (`k = len(resume_args["already_escalated_nodes"])`, lowercase, ≤ 24 chars).
-   - Call `swarm(action="add", name="carbon-crux-<k>", model="gemini-4-carbon-high", workspace="inherit", brief=...)` (if `gemini-4-carbon-high` is ever rejected, call `swarm(action="models", all=True)` once to look up the Carbon High ID and retry).
-   - **Tight, focused Carbon brief (target ~30–60 minutes!):**
-     - Stay laser-focused on this exact self-contained crux: `{crux_brief}`.
-     - Read ONLY `{state_path}`, `{note_path}`, the Charter(s), and targeted small slices of explicitly referenced files — **do NOT wander through multi-thousand-line files!**
-     - Never edit `.tex` files, never print `\label{}` tags, count atomic axioms honestly, check neighboring-field prior art before claiming novelty, and keep any throwaway Python checks strictly inside `{notes_dir}/checks/` (`_tmp_*.py`, target < 10s, `NotificationTimeoutSeconds: 60`, 45s internal loop guard, no unbounded `while` loops, max 2–3 scripts).
-     - Either prove the crux cleanly (annotating equational/order chains inline), break it with a minimal explicit counterexample + 1-sentence structural cause, or recast it via a cleaner organizing concept.
-     - Write ONE concise note (target `<= ~350` lines; unpack proof steps cleanly rather than stuffing paragraphs, tag external classical theorems `[CITES: Author Year]`) to `{notes_dir}/{today}_carbon-<k>_<short-slug>.md`, append ONE concise row to `{results_path}` (`date\tcarbon-<k>\tnode\trigor\tclarity\tnote_file\ttakeaway`, `takeaway <= 260` chars), update `{state_path}` (<= 250 lines; mark `[BLOCKED-AFTER-CARBON]` if even Carbon hits a genuine impasse), and commit ONLY those explicit track files on `main` (if `git` hits a `.git/index.lock` sandbox error, skip committing and note it so `@coordinator` / the next Python cycle commits cleanly; never push).
-     - Post a crisp 4–5 sentence rendered-LaTeX paper-introduction summary back to `@coordinator` (verdict, note path, exact theorem/counterexample, and why the answer matters).
-3. End your turn (call NO more tools!) to wait reactively for `carbon-crux-<k>`.
-4. **When `carbon-crux-<k>` reports back:**
-   - Terminate the worker cleanly via `swarm(action="kill", name="carbon-crux-<k>")` (preserving all committed files in `workspace="inherit"`).
-   - Post a concise rendered-LaTeX update of Carbon High's verdict + clickable link to its note.
-   - Check remaining wall-clock time against `resume_args["session_deadline_epoch"]`:
-     - Put Carbon's concise result & note path into `resume_args["start_context"]`.
-     - If ≥ 25 minutes remain until `session_deadline_epoch`, immediately call `run_workflow` with `Args=resume_args` in the same turn!
-     - If < 25 minutes remain, set `resume_args["synthesize_only"] = True` and call `run_workflow` so the Synthesizer writes the final `SESSION_BRIEF.md` and updates `IDEA_BACKLOG.md`!
+1. Post the cycle's timestamped `chat_update` (with commit SHA & badges) and state in 1 line that **Gemini 4 Carbon (High)** is attacking `<node_name>`.
+2. Call `swarm` (explicitly authorized by this skill!) to spawn **one specialist worker pinned to `gemini-4-carbon-high`**:
+   - Name: `carbon-crux-<k>` (`k = len(resume_args["already_escalated_nodes"])`, lowercase, `<= 24` chars).
+   - Call `swarm(action="add", name="carbon-crux-<k>", model="gemini-4-carbon-high", workspace="inherit", brief=...)` (if model ID is rejected, check `swarm(action="models", all=True)` once).
+   - **Focused Carbon brief (~30–60 min):**
+     - Attack `{crux_brief}` directly; read ONLY `{state_path}`, `{note_path}`, the Charter(s), and targeted slices (read any `references/*.pdf` natively via `read_file`, never `pypdf`).
+     - Never edit `.tex` files; use **portable file-relative forward-slash links** inside all repo files; check pointed/structured equivalences and transitive `[CITES: ...]` pillars; check neighboring-field prior art + functorial peeling before claiming novelty; keep any Python checks **stdlib-only** (no `numpy`) written via `write_file` inside `{notes_dir}/checks/_tmp_*.py` (`< 10s`, `NotificationTimeoutSeconds: 60`, 45s loop guard).
+     - Write ONE focused note (`~1,500–3,500` words, short `<= 120`-word paragraphs, unpacked 1-step-per-line proofs, zero single-line walls) to `{notes_dir}/<YYYY-MM-DD>_carbon-<k>_<short-slug>.md`, append 1 tab-separated row (`<YYYY-MM-DD HH:MM>\tcarbon-<k>\t<node>\t<rigor>\t<clarity|novelty>\t<note_path>\t<takeaway <= 260 chars>`) to `{results_path}`, and update `{state_path}` (`<= ~1,800` words; mark `[BLOCKED-AFTER-CARBON]` if genuinely blocked). Skip `git commit` if sandbox-locked (Python's pre-cycle startup commit will sanitize links and commit automatically!).
+     - Post a 4–5 sentence rendered-LaTeX summary back to `@coordinator`.
+3. End your turn to wait reactively. When `carbon-crux-<k>` replies:
+   - Call `swarm(action="kill", name="carbon-crux-<k>")`, post a concise rendered-LaTeX verdict + clickable `file:///` link in chat, place Carbon's 2–3 sentence result + relative note path into `resume_args["start_context"]`, set `resume_args["synthesize_only"] = True` if `< 25` minutes remain until `resume_args["session_deadline_epoch"]`, and call `run_workflow(ScriptPath=..., Cwd="<abs_repo_root>", Args=resume_args)` in the same turn!
 
 ### Step 3C: Handling `"status": "already_running"`
-Inform the user cleanly that another Machina Ponens workflow is already running on this track (citing the PID) and do **not** launch a duplicate.
-
-> [!IMPORTANT]
-> **If `run_workflow` fails because `python3` is missing on `PATH`:**
-> Report clearly that `run_workflow` requires Python 3.8+ on `PATH` (Windows: `winget install -e --id Python.Python.3.13`, macOS: `brew install python@3.13`) and do not fake a multi-hour loop in one thread without asking.
+Report cleanly that another Machina Ponens process (`active_pid`) is already running on this track and do **not** launch a duplicate.
 
 ---
 
-## Step 4: Present the Final State-First Session Brief
+## Step 4: Present the Final State-First Session Brief (With Error-Recovery Branch)
 
-When `run_workflow` returns `"status": "completed"` (or `"error"`):
-1. Read the track's `SESSION_BRIEF.md`.
-2. Present a **selective, concise summary (`≤ ~250` words total)** in chat with **rendered LaTeX** (`$...$` / `$$...$$`, NEVER backticked math spans, max 2–3 clean symbols, zero coined buzzwords or raw `\label{}` tags), naming originators (`Author Year`) inline on first mention of imported literature constructions or theorems:
-   - Lead with the completion timestamp (`completed_at`), the **3–5 sentence Executive Summary**, and clickable `file://` links to `SESSION_BRIEF.md`, `IDEA_BACKLOG.md`, `CONCEPT_GUIDE.md`, and key working notes.
-   - Report `auto_push` status if it ran (`pushed:...` or warning if skipped/diverged).
-3. Call out any **`KNOWN_RECOVERED` / `NEEDS_PRIOR_ART_CHECK`** flags from the Adversarial Prior-Art Auditor, **`Requested PDFs (Drop into references/)`**, and any unresolved **`[ESCALATE: CARBON]`** cruxes.
-4. Show Options `A / B / C` and remind the user they can queue the next run with one slash command (e.g. `/mp-day Option A` or `/mp-overnight Option B adaptive`).
+- **If `run_workflow` returns `"status": "error"`:**
+  1. **NEVER read a stale `SESSION_BRIEF.md` as if it were fresh!** Report the exact `error`, confirm that completed cycle commits (`end_sha`, `git_commit`, `auto_push`, and `uncommitted_mp_files`) were preserved, and check if `retry_synthesize_args` is present:
+     - If the failure was a transient model/synthesis hiccup, retry once via `run_workflow(ScriptPath=..., Cwd="<abs_repo_root>", Description="Machina Ponens Final Synthesis Retry", Args=result["retry_synthesize_args"])`.
+     - If it fails again, summarize candidly directly from `RESEARCH_STATE.md` and `result["prior_art_audit"]`, write `SESSION_BRIEF.md` (with portable relative links!), and commit/push explicitly by path.
+- **When `run_workflow` returns `"status": "completed"`:**
+  1. Read the track's `SESSION_BRIEF.md`.
+  2. Present a **selective, concise chat summary (`<= ~250` words)** in **rendered LaTeX** (`$...$` / `$$...$$`, zero backticked math spans, max 2–3 clean symbols, zero promotional labels, expanded acronyms):
+     - Open with `completed_at`, `end_sha` (`auto_push` status + any `uncommitted_mp_files` notice), a **2-line *already known/reframed vs. our delta* check**, the **3–5 sentence Executive Summary** (including the candid **Substance Verdict**), and clickable `file:///` links to `SESSION_BRIEF.md`, `IDEA_BACKLOG.md`, `CONCEPT_GUIDE.md`, and key working notes.
+  3. Highlight any **`KNOWN_RECOVERED` / `TRIVIAL_REPACKAGING` / `NEEDS_PRIOR_ART_CHECK`** flags from the Cold Prior-Art Auditor, **`Requested PDFs (Drop into references/)`**, and **`[ESCALATE: CARBON]`** cruxes.
+  4. Show Options `A / B / C` and a 1-line quick-queue command (e.g. `/mp-day Option A` or `/mp-overnight Option B adaptive`).

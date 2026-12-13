@@ -1,19 +1,16 @@
-# Cached Literature Notes (`references/LITERATURE.md`)
+# Cached Literature Index (`references/LITERATURE.md`)
 
-> **Check this file (and `references/*.pdf`) FIRST before running web searches.** Whenever an agent discovers a genuinely useful paper online, log a compact entry below so future fresh-context cycles reuse exact definitions and theorem hypotheses without re-searching.
+> **Keep this top-level index compact (`< 35` KB) so every fresh cycle reads it without hitting the 46 KB `read_file` truncation cliff!**
+> - Read local `references/*.pdf` files **directly with the `read_file` tool** (native PDF support — never shell out to `pypdf`/`fitz`/`pdftotext`).
+> - Store detailed verbatim theorem/definition audits of local PDFs in **`references/notes/<Author_Year>.md`** using portable file-relative forward-slash links (`notes/Author_Year.md`).
+> - Tag every entry honestly as **`[VERBATIM PDF]`** (verified directly from `references/*.pdf`) or **`[WEB / ABSTRACT ONLY — UNVERIFIED]`** (never treat unverified abstract summaries as project dogma!).
 
-## Cached Papers
+## 1. Requested PDFs (Drop into `references/` via Institutional Access)
 
-<!-- Example entry:
-### Author (Year) — *Short Title*
-- **Source:** arXiv:XXXX.XXXXX / DOI / local PDF: `references/Author_Year_ShortTitle.pdf` *(if saved)*
-- **Key definitions & theorems (with exact hypotheses):**
-  - ...
-- **Relevance to this project:** ...
+<!-- Keep unchecked requests right at the TOP so they are never truncated! Mirror active requests in SESSION_BRIEF.md:
+- [ ] **Author (Year), *Title*** (Journal/DOI/URL) — *Why needed:* ...
 -->
 
-## Requested PDFs (For User Institutional Access)
+## 2. Compact Cached Papers Index (1 Line `<= 250` Chars per Paper)
 
-<!-- Add paywalled or hard-to-find papers here AND mirror them in SESSION_BRIEF.md so the user can drop the PDF into `references/` when convenient:
-- [ ] **Author (Year), *Title*** (Journal/Publisher, DOI: ...) — *Why needed:* ...
--->
+<!-- Format: - **Author (Year)**, *Short Title* (`arXiv:...` / `DOI:...` / PDF: `Author_Year_Short.pdf` | audit: [notes/Author_Year.md](notes/Author_Year.md)) — `[VERBATIM PDF]` or `[WEB / ABSTRACT ONLY — UNVERIFIED]`: 1-sentence key theorem & exact delta to our project. -->
