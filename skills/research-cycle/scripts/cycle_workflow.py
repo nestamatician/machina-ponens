@@ -503,7 +503,7 @@ def _resolve_repo_target(
 
     clean_rel = norm.lstrip("/")
     if clean_rel:
-        for base in (repo_root, md_dir.parent, md_dir.parent.parent):
+        for base in (md_dir.parent, md_dir.parent.parent, repo_root):
             alt = base / clean_rel
             if alt.exists():
                 try:
@@ -1821,9 +1821,11 @@ TASK & PRE-CYCLE NOVELTY GATE
                     log(f"Ending 1-cycle session before fan-out: {stop_reason}")
                     break
 
-                validated_rel_files = [
-                    f for f in (target_res.get("relevant_files") or []) if f and Path(f).is_file()
-                ]
+                validated_rel_files = []
+                for raw_rf in (target_res.get("relevant_files") or []):
+                    cand_rf = str(raw_rf or "").split("#", 1)[0].strip().replace("\\", "/")
+                    if cand_rf and Path(cand_rf).is_file():
+                        validated_rel_files.append(cand_rf)
 
                 phase(f"Cycle {cycle}: 3-Angle Tournament ({track_label})")
                 expected_draft_paths = [
