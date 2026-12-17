@@ -1,28 +1,33 @@
-# Research State (Living Conceptual Map & Blueprint)
+# Research State (Living Conceptual Map & Subtractive Spine)
 
-> **Hard Budget:** Keep this entire file **`<= ~1,800` words** (`<= 250` lines, `<= ~50` words per row/bullet — no multi-hundred-word single-line walls or coined taxonomy clutter). Prune superseded versions rather than appending endlessly. Use **portable file-relative forward-slash links** (never `file:///` or `\label{...}`).
+> **Hard Budget & Subtractive Debt Ceiling:** Keep this entire file **`<= ~1,800` words** (`<= 250` lines, `<= ~50` words per row/bullet). Cap active formulations at **`<= 1–2` active candidate definitions/axiom lists per Charter-named target object** and **`<= 3` `[CYCLE-AUXILIARY: C<k>]` concepts total** (`<= 8` active rows in §2). Move superseded versions into **§5** in the same commit rather than hoarding parallel lists. Never stamp `[CHARTER-NATIVE]` onto cycle-introduced objects. Use **portable file-relative forward-slash links** (never `file:///` or `\label{...}`).
 
-## 1. Current Conceptual Model & Canonical Ambient Objects
-<!-- 5-12 lines: The clearest high-level picture of what makes the theory tick right now, plus whether the Charter's core framework is load-bearing or detachable. -->
+## 1. Current Conceptual Model, Canonical Ambient Objects & Active Spines
+<!-- 5-10 lines: Clearest current mathematical picture, active unifying spine (with exact unbundled clause count if an axiomatisation), and what survives removing elevated wrappers. -->
 - ...
 
-| Symbol | Concrete 1-Line Definition | Provenance (`[CHARTER-NATIVE]` / `[IMPORTED: Author Year]` / `[MODIFIED VARIANT]`) |
+| Symbol | Concrete 1-Line Definition (& Unbundled Clause Count if Spine) | Provenance (`[CHARTER-NATIVE]` / `[IMPORTED: Author Year]` / `[CYCLE-AUXILIARY: C<k> — Charter rent: ...]`) |
 | :--- | :--- | :--- |
 | $X$ | ... | `[CHARTER-NATIVE]` |
 
-## 2. Dependency Blueprint
-<!-- Use ONE mutually exclusive novelty badge per row (never stack [GENUINELY NEW] + [SHARPENS ...] on one header, and attribute multi-part theorems clause-by-clause):
+## 2. Core Paper Spine & Active Verified Results (`<= 8` Active Rows)
+<!-- Use ONE mutually exclusive novelty badge and ONE framework_role badge per row (attribute multi-part theorems clause-by-clause):
      Status : [VERIFIED] | [GAP: <exact missing step>] | [NEEDS_RECAST] | [CONJECTURE] | [REFUTED] | [ESCALATE: CARBON]
-     Novelty: [GENUINELY NEW] | [NONTRIVIAL BRIDGE] | [SHARPENS Author Year] | [PROVISIONAL UNREAD] | [TRIVIAL REPACKAGING] | [KNOWN / BACKGROUND]
-     Role   : [LOAD-BEARING] | [MIXED] | [DETACHABLE] (optional [uses: C4] / [superseded by: C12] on 10+ cycle tracks) -->
+     Novelty: [GENUINELY_NEW] | [NONTRIVIAL_BRIDGE] | [SHARPENS Author Year] | [PROVISIONAL_UNREAD] | [TRIVIAL_REPACKAGING] | [KNOWN_BACKGROUND]
+     Role   : [LOAD_BEARING_CLASSICAL] | [UNIFYING_CONCEPT] | [CONSTRUCTIVE_ONLY] | [DECORATIVE_PORT] | [NOT_APPLICABLE] -->
 
-| Node (& Ambient Object) | Status & Single Novelty Tag | Portable Relative Note Link | Concise Takeaway / Exact Bottleneck (`<= 50` words) |
+| Node (& Exact Ambient Object) | Status, Single Novelty & Framework Role | Portable Relative Note Link | Concise Takeaway / What Survives Removing Wrapper (`<= 50` words) |
 | :--- | :--- | :--- | :--- |
-| `<Theorem / concept on X>` | `[CONJECTURE]` | `auto_notes/...` | ... |
+| `<Theorem / spine on X>` | `[CONJECTURE]` | `auto_notes/...` | ... |
 
-## 3. Open Frontiers, Sore-Thumb Audits & Weakest-Hypotheses Questions
-- ...
+## 3. Open Frontiers (Charter-Anchored First) & Sore-Thumb Audits
+<!-- Keep Charter §1's `Original frontier` anchored at #1 ahead of cycle-generated sub-questions to prevent multi-cycle tangent drift! -->
+1. ...
 
 ## 4. Dead Ends, Obstructions & Saturated Translation Basins (Do Not Extend)
-<!-- Format: "Tried X -> broke at witness W because Z" OR "Frozen translation basin: <topic> reduces via functorial peeling to Author (Year); do not add more dictionary rows." -->
+<!-- Format: "Tried X -> broke at witness W because Z" OR "Frozen translation basin: <topic> peels to Author (Year); do not add horizontal ports." -->
 - ...
+
+## 5. Superseded & Retired Formulations (1-Line Archive)
+<!-- Mandatory sink whenever a new definition, common lemma, or compressed spine replaces older cycle formulations!
+     Format: - `[RETIRED by C<k> / carbon-<m>]` (`notes/...`) — <Old list/theorem name>: subsumed by <new unifying spine/lemma>. -->

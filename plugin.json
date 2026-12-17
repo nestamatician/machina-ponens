@@ -1,11 +1,12 @@
 {
   "name": "machina-ponens",
   "displayName": "Machina Ponens",
-  "description": "Antigravity harness for conceptual pure-mathematics research: 3-angle parallel tournaments, adaptive pacing, functorial-peeling novelty & concept-invention steering, adversarial refereeing, portable cross-OS notes, and rendered-LaTeX briefs.",
-  "version": "0.4.6",
+  "description": "Antigravity harness for conceptual pure-mathematics research (v0.4.7): 4-stage stateful Virtual-PI sparring loop, live-search PI Critic, subtractive proof-reading unification (/mp-unify), non-circular framework-role audits, portable cross-OS notes, and editorial-triage briefs.",
+  "version": "0.4.7",
   "suggestedPrompts": [
     "/machina-ponens",
     "/mp-day",
-    "/mp-overnight"
+    "/mp-overnight",
+    "/mp-unify"
   ]
 }
