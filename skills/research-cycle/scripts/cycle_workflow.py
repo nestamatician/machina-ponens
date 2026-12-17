@@ -3,7 +3,7 @@
 Runs via `run_workflow(ScriptPath=..., Cwd=..., Args=...)`.
 Key v0.4.7 upgrades:
   - 4-stage stateful Virtual-PI Sparring Loop inside every cycle:
-      (0) 0-second Python Charter+State Bundle (<= 28 KB UTF-8 line-safe cap) & Default Focal Target
+      (0) 0-second Python Charter+State Bundle (Track-first & §6-first, <= 44 KB UTF-8 cap) & Default Focal Target
           (eliminating the sequential LLM TargetPicker hop in both Standard and Tournament modes).
       (1) Fast in-memory Round-1 stateful Pitch(es) (`PITCH_SCHEMA`, zero `.md` writes; Angles 1 & 2
           collide head-on on Default Focal Target while Angle 3 reads the last 2 full proofs unchained).
@@ -1100,53 +1100,77 @@ def _utf8_line_truncate(text: str, max_bytes: int) -> Tuple[str, bool]:
 
 
 def _extract_charter_core_sections(md_text: str) -> str:
-    """Keep §1, §2, §4, §6 of a Charter (skipping large §3 File Map tables & §5 Git)."""
+    """Keep §6, §1, §4, §2 of a Charter (prioritizing Steers & Frontier, skipping §3 File Map & §5 Git)."""
     cleaned = re.sub(r"<!--[\s\S]*?-->", "", md_text)
-    lines = cleaned.splitlines()
-    out: List[str] = []
-    keep = True
-    for ln in lines:
+    sections: Dict[int, List[str]] = {}
+    order_seen: List[int] = []
+    cur_sec = 0
+    sections[0] = []
+    order_seen.append(0)
+    for ln in cleaned.splitlines():
         m = re.match(r"^##\s+(\d+)\.", ln.strip())
         if m:
-            sec_num = int(m.group(1))
-            keep = sec_num not in (3, 5)
-        if keep:
-            out.append(ln)
-    return "\n".join(out).strip()
+            cur_sec = int(m.group(1))
+            if cur_sec not in sections:
+                sections[cur_sec] = []
+                order_seen.append(cur_sec)
+        if cur_sec in (3, 5):
+            continue
+        sections[cur_sec].append(ln)
+
+    priority_order = [0, 6, 1, 4, 2]
+    ordered_keys = [k for k in priority_order if k in sections] + [
+        k for k in order_seen if k not in priority_order and k not in (3, 5)
+    ]
+    out_blocks: List[str] = []
+    for k in ordered_keys:
+        blk = "\n".join(sections[k]).strip()
+        if blk:
+            out_blocks.append(blk)
+    return "\n\n".join(out_blocks).strip()
 
 
-def build_charter_and_state_bundle(max_bytes: int = 28000) -> Tuple[str, bool]:
-    """0-second Python Charter + RESEARCH_STATE.md bundle (<= 28 KB UTF-8 cap)."""
+def build_charter_and_state_bundle(max_bytes: int = 44000) -> Tuple[str, bool]:
+    """0-second Python Charter + RESEARCH_STATE.md bundle (Track-first & §6-first, <= 44 KB)."""
+    charter_budget = min(26500, max(10000, max_bytes - 14000))
     charter_parts: List[str] = []
-    p_root = Path("PROJECT_CHARTER.md")
-    if p_root.is_file():
-        try:
-            c_txt = _extract_charter_core_sections(
-                p_root.read_text(encoding="utf-8", errors="replace")
-            )
-            charter_parts.append(f"### Root `PROJECT_CHARTER.md` (§1, §2, §4, §6)\n{c_txt}")
-        except Exception:
-            pass
-    if track_charter_path and Path(track_charter_path).is_file():
-        try:
-            t_txt = _extract_charter_core_sections(
-                Path(track_charter_path).read_text(encoding="utf-8", errors="replace")
-            )
-            charter_parts.append(
-                f"### Track `{track_charter_path}` (§1, §2, §4, §6 — specializes root)\n{t_txt}"
-            )
-        except Exception:
-            pass
+    included_charters: List[str] = []
+    truncated_charters: List[str] = []
+    used_charter_bytes = 0
 
-    raw_charter_block = (
+    charter_sources: List[Tuple[str, str]] = []
+    if track_charter_path and Path(track_charter_path).is_file():
+        charter_sources.append((track_charter_path, "Track (specializes root; §6->§1->§4->§2)"))
+    if Path("PROJECT_CHARTER.md").is_file():
+        charter_sources.append(("PROJECT_CHARTER.md", "Root (§6->§1->§4->§2)"))
+
+    for c_path_str, c_desc in charter_sources:
+        try:
+            raw_core = _extract_charter_core_sections(
+                Path(c_path_str).read_text(encoding="utf-8", errors="replace")
+            )
+        except Exception:
+            continue
+        block = f"### `{c_path_str}` — {c_desc}\n{raw_core}"
+        rem_b = charter_budget - used_charter_bytes - (4 if charter_parts else 0)
+        if rem_b < 800:
+            truncated_charters.append(c_path_str)
+            continue
+        capped, was_trunc = _utf8_line_truncate(block, rem_b)
+        charter_parts.append(capped)
+        included_charters.append(c_path_str)
+        used_charter_bytes += len(capped.encode("utf-8")) + (2 if len(charter_parts) > 1 else 0)
+        if was_trunc:
+            truncated_charters.append(c_path_str)
+
+    charter_block = (
         "\n\n".join(charter_parts)
         if charter_parts
         else "(No Charter file found yet; inspect workspace files.)"
     )
-    charter_capped, _ = _utf8_line_truncate(raw_charter_block, min(12500, max_bytes // 2))
-    charter_bytes = len(charter_capped.encode("utf-8"))
+    charter_bytes = len(charter_block.encode("utf-8"))
 
-    rem_for_state = max(8000, max_bytes - charter_bytes - 240)
+    rem_for_state = max(8000, max_bytes - charter_bytes - 380)
     sp = Path(state_path)
     state_oversized = False
     if sp.is_file():
@@ -1162,9 +1186,23 @@ def build_charter_and_state_bundle(max_bytes: int = 28000) -> Tuple[str, bool]:
     else:
         state_capped = "(No `RESEARCH_STATE.md` created yet — Cycle 1 initializes it.)"
 
+    if truncated_charters:
+        charter_hdr = (
+            f"INLINED CHARTER CONSTRAINTS (`Primary foundation: {primary_foundation}` | "
+            f"⚠️ TRUNCATED/OMITTED AT BYTE CAP: {', '.join(truncated_charters)} — call `read_file` "
+            f"on omitted/truncated sections only if needed)"
+        )
+    elif included_charters:
+        charter_hdr = (
+            f"INLINED CHARTER CONSTRAINTS (100% of {', '.join(included_charters)} §1, §2, §4, §6; "
+            f"`Primary foundation: {primary_foundation}` — DO NOT re-read Charter §1/§2/§4/§6 unless checking §3 File Map)"
+        )
+    else:
+        charter_hdr = f"INLINED CHARTER CONSTRAINTS (`Primary foundation: {primary_foundation}`)"
+
     bundle = (
-        f"INLINED CHARTER CONSTRAINTS (`Primary foundation: {primary_foundation}` — DO NOT re-read Charter §1/§2/§4/§6 unless checking §3 File Map)\n"
-        f"{charter_capped}\n\n"
+        f"{charter_hdr}\n"
+        f"{charter_block}\n\n"
         f"INLINED `{state_path}`\n"
         f"{state_capped}"
     )
@@ -2325,7 +2363,7 @@ SUBTRACTIVE `RESEARCH_STATE.md`, `IDEA_BACKLOG.md` & `LITERATURE.md` UPDATE (NO 
             nonlocal last_commit_sha, last_chat_update, last_cycle_record
             nonlocal verified_passes_this_session, notes_since_last_unify
 
-            bundle_now, state_oversized_now = build_charter_and_state_bundle(28000)
+            bundle_now, state_oversized_now = build_charter_and_state_bundle(44000)
             lit_now = build_literature_digest()
             tail_now = read_results_tail(8)
 
@@ -2575,7 +2613,7 @@ SUBTRACTIVE `RESEARCH_STATE.md`, `IDEA_BACKLOG.md` & `LITERATURE.md` UPDATE (NO 
             is_unify_cycle = eff_cycle_mode == "unify"
             force_inprocess_unify_next = False
 
-            bundle_txt, state_was_oversized = build_charter_and_state_bundle(28000)
+            bundle_txt, state_was_oversized = build_charter_and_state_bundle(44000)
             if state_was_oversized:
                 log(
                     f"Warning: {state_path} exceeded inlined UTF-8 bundle cap; flagging Referee prune"
@@ -3103,7 +3141,7 @@ SUBTRACTIVE `RESEARCH_STATE.md`, `IDEA_BACKLOG.md` & `LITERATURE.md` UPDATE (NO 
                     f"Running Meta-Strategist [{trigger_tag}] after {cycles_since_meta}c / "
                     f"{since_meta_min:.1f}m (rem={remaining_after_min:.1f}m)"
                 )
-                meta_bundle, _ = build_charter_and_state_bundle(28000)
+                meta_bundle, _ = build_charter_and_state_bundle(44000)
                 recent_notes_meta_fmt = format_recent_notes_for_proof_reading(kept_after_cycle)
                 adaptive_meta_rule = (
                     'ADAPTIVE STRATEGY STEERING: Set `updated_strategy` to `"standard"` for '
@@ -3429,7 +3467,7 @@ TASK
                 log(
                     f"Running Cold Prior-Art Auditor ({cycles_done_this_session} verified passes this session)"
                 )
-                pa_bundle, _ = build_charter_and_state_bundle(26000)
+                pa_bundle, _ = build_charter_and_state_bundle(40000)
                 prior_art_prompt = f"""You are a cold, skeptical **Adversarial Prior-Art & Functorial-Peeling Auditor** reviewing a {cycles_done_this_session}-pass pure-mathematics session (track: `{track_label}`, primary foundation: `{primary_foundation}`).
 Your SOLE job is to play a tough referee testing whether the session's top 3-5 claimed results are already known in the literature (including **recent `Year+1 -> present` follow-up preprints**!) OR reduce to known classical results once conservative wrappers are peeled off.
 
@@ -3483,7 +3521,7 @@ TASK (fast & surgical — target <= 7 minutes!)
             track_hint = f" track: {track}" if track else ""
             diff_stat_block = get_git_diff_stat(start_sha)
             session_end_hm = datetime.now().strftime("%H:%M")
-            synth_bundle, _ = build_charter_and_state_bundle(26000)
+            synth_bundle, _ = build_charter_and_state_bundle(40000)
             prior_art_block = (
                 json.dumps(prior_art_res, indent=2)
                 if prior_art_res
