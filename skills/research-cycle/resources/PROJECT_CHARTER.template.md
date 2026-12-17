@@ -20,8 +20,8 @@
 | Relative Path | Role | Status | Where key definitions / results live |
 | :--- | :--- | :--- | :--- |
 | `<path/to/draft.tex>` | Working manuscript / draft | Protected (read-only) | Sections / line ranges |
-| `references/` | Background papers (`*.pdf`, `LITERATURE.md`, `notes/*.md`) | Reference / cache | Read PDFs natively via `read_file` |
-| `auto_notes/` | Modular single-theorem working notes (`< 28` KB `.md`) | Editable | Agent-maintained |
+| `references/` | Background papers (`LITERATURE.md`, `notes/*.md`, `*.pdf`) | Reference / cache | Read `references/notes/*.md` & `.tex` slices first (`read_file` on raw `.pdf` only if `<= 2.5` MB & unindexed, caching a 15-line digest) |
+| `auto_notes/` | Atomic single-question working notes (`~14–22` KB `.md`) | Editable | Agent-maintained |
 
 ## 4. Scope Boundaries, Spatiality Ceilings & Known Red Herrings
 - **Out of scope / forbidden primitives (avoid premature generality & silent drift):** ...

@@ -21,8 +21,8 @@
 | `<Theorem / spine on X>` | `[CONJECTURE]` | `auto_notes/...` | ... |
 
 ## 3. Open Frontiers (Charter-Anchored First) & Sore-Thumb Audits
-<!-- Keep Charter §1's `Original frontier` anchored at #1 ahead of cycle-generated sub-questions to prevent multi-cycle tangent drift! -->
-1. ...
+<!-- Keep Charter §1's `Original frontier` anchored at #1 ahead of cycle-generated sub-questions to prevent multi-cycle tangent drift! Append a concise 1-line `Pruned so far:` necessary condition whenever prior cycles rule out naive candidate counterexamples or converses. -->
+1. ... *(Pruned so far: ...)*
 
 ## 4. Dead Ends, Obstructions & Saturated Translation Basins (Do Not Extend)
 <!-- Format: "Tried X -> broke at witness W because Z" OR "Frozen translation basin: <topic> peels to Author (Year); do not add horizontal ports." -->

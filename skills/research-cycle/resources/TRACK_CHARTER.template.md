@@ -21,7 +21,7 @@
 | Relative Path | Role | Where key definitions / results live |
 | :--- | :--- | :--- |
 | `../../../<path.tex>` | Protected manuscript/draft | Key sections / line ranges |
-| `../../../references/LITERATURE.md` | Shared compact literature index | Check before web searches; read PDFs via `read_file` |
+| `../../../references/LITERATURE.md` | Shared compact literature index | Check `references/notes/*.md` & `.tex` outlines before web searches (`read_file` on raw `.pdf` only if `<= 2.5` MB & unindexed, caching a 15-line digest) |
 
 ## 4. Strand Boundaries, Spatiality Ceilings & Known Red Herrings
 - **Out of scope / forbidden primitives:** ...

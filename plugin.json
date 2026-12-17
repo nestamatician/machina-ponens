@@ -1,8 +1,8 @@
 {
   "name": "machina-ponens",
   "displayName": "Machina Ponens",
-  "description": "Antigravity harness for conceptual pure-mathematics research (v0.4.7): 4-stage stateful Virtual-PI sparring loop, live-search PI Critic, subtractive proof-reading unification (/mp-unify), non-circular framework-role audits, portable cross-OS notes, and editorial-triage briefs.",
-  "version": "0.4.7",
+  "description": "Antigravity harness for conceptual pure-mathematics research (v0.4.8): discovery-ordered 4-stage Virtual-PI sparring loop, 0-token arXiv .tex outline indexing, conditional hot-cache GAP rebuttal, engine-lemma subtractive unification (/mp-unify), deterministic verdict clamps, and editorial-triage briefs.",
+  "version": "0.4.8",
   "suggestedPrompts": [
     "/machina-ponens",
     "/mp-day",
