@@ -2359,9 +2359,9 @@ SUBTRACTIVE `RESEARCH_STATE.md`, `IDEA_BACKLOG.md` & `LITERATURE.md` UPDATE (NO 
             is_unify_pass: bool,
         ) -> Optional[dict]:
             """Shared Step B Cold Hostile Referee, Python Verdict Clamp, Atomic Promotion & Git Commit."""
-            nonlocal consecutive_errors, cycles_since_meta, last_completed_at_hm
-            nonlocal last_commit_sha, last_chat_update, last_cycle_record
-            nonlocal verified_passes_this_session, notes_since_last_unify
+            global consecutive_errors, cycles_since_meta, last_completed_at_hm
+            global last_commit_sha, last_chat_update, last_cycle_record
+            global verified_passes_this_session, notes_since_last_unify
 
             bundle_now, state_oversized_now = build_charter_and_state_bundle(44000)
             lit_now = build_literature_digest()
