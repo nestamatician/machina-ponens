@@ -27,8 +27,9 @@
 - **Out of scope / forbidden primitives (avoid premature generality & silent drift):** ...
 - **Pre-flight conservativity / spatiality ceilings & approaches already rejected:** ...
 
-## 5. Git Sync Settings
+## 5. Git Sync & Quota Settings
 - **Auto-push on session end:** no *(set to `yes` for private solo repos to run a plain fast-forward `git push` once after committing `SESSION_BRIEF.md`; `TRACK_CHARTER.md` can override per track)*
+- **On low model quota:** wrap_up *(default `wrap_up` stays pinned to the user's selected model tier and runs clean `synthesize_only: true` brief wrap-up when remaining quota drops to `<= 5%`; set to `switch_model` to opt into cross-model `swarm` failover)*
 
 ## 6. Standing User Steers & Framing
 - *(Mid-run user taste rules, notation conventions, conceptual framings, and standing constraints are appended here immediately so every fresh cycle and future chat inherits them on Turn 1.)*

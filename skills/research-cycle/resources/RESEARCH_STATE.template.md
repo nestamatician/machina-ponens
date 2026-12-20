@@ -3,8 +3,12 @@
 > **Hard Budget & Subtractive Debt Ceiling:** Keep this entire file **`<= ~1,800` words** (`<= 250` lines, `<= ~50` words per row/bullet). Cap active formulations at **`<= 1–2` active candidate definitions/axiom lists per Charter-named target object** and **`<= 3` `[CYCLE-AUXILIARY: C<k>]` concepts total** (`<= 8` active rows in §2). Move superseded versions into **§5** in the same commit rather than hoarding parallel lists. Never stamp `[CHARTER-NATIVE]` onto cycle-introduced objects. Use **portable file-relative forward-slash links** (never `file:///` or `\label{...}`).
 
 ## 1. Current Conceptual Model, Canonical Ambient Objects & Active Spines
-<!-- 5-10 lines: Clearest current mathematical picture, active unifying spine (with exact unbundled clause count if an axiomatisation), and what survives removing elevated wrappers. -->
+<!-- 3-6 lines: Clearest current mathematical picture and what survives removing elevated wrappers. -->
 - ...
+
+### Canonical Paper Definition Spine
+<!-- MANDATORY 8-14 lines of clean, self-contained mathematical prose/LaTeX stating the SINGLE active foundational definition/setting that §2 of the target paper would print. Whenever >= 2 [CYCLE-AUXILIARY] formalisms coexist for the same target phenomenon, the next unify pass must prove the comparison/forgetful functor and retire dominated formalisms to §5. -->
+...
 
 | Symbol | Concrete 1-Line Definition (& Unbundled Clause Count if Spine) | Provenance (`[CHARTER-NATIVE]` / `[IMPORTED: Author Year]` / `[CYCLE-AUXILIARY: C<k> — Charter rent: ...]`) |
 | :--- | :--- | :--- |

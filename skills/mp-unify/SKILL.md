@@ -1,18 +1,19 @@
 ---
 name: mp-unify
 description: >-
-  Zero-question Machina Ponens v0.4.8 engine-lemma subtractive unification &
-  wrapper-peeling preset (ready to queue): 1-2 passes (~2.5h default), Unify
+  Zero-question Machina Ponens v0.4.9 engine-lemma subtractive unification &
+  canonical-spine preset (ready to queue): 1-2 passes (~2.5h default), Unify
   mode (reads full proofs across recent notes to factor repeated arguments into
-  one common engine lemma, closure/adjunction, or downward-simplified ambient
-  structure without survey tables, peel decorative wrappers, and retire
-  duplicate axiom lists into RESEARCH_STATE.md §5), with Moderate Carbon High
-  (1) and conditional GAP rescue routed through the Cold Hostile Referee.
+  one common engine lemma, comparison functor, closure/adjunction, or
+  downward-simplified ambient structure without survey tables, updates
+  RESEARCH_STATE.md §1's Canonical Paper Definition Spine, and retires duplicate
+  axiom lists into §5), with Moderate Carbon High (1) and conditional GAP rescue
+  routed through the Cold Hostile Referee.
 ---
 
 # `/mp-unify` — Instant Subtractive Unification & Spine-Consolidation Pass (2.5h | Unify | Carbon: 1)
 
-Read and execute `../research-cycle/SKILL.md` (v0.4.8) immediately in **Mode A (Zero-Question Launch — DO NOT call `ask_question`!)**, passing explicit `Cwd="<abs_repo_root>"` to `run_workflow` with these preset defaults (overriding any item written after `/mp-unify`, e.g., `1 pass`, `4h`, `standard`, `carbon: off`, `carbon: 2`, `track: ...`, or a specific unification target):
+Read and execute `../research-cycle/SKILL.md` (v0.4.9) immediately in **Mode A (Zero-Question Launch — DO NOT call `ask_question`!)**, passing explicit `Cwd="<abs_repo_root>"` to `run_workflow` with these preset defaults (overriding any item written after `/mp-unify`, e.g., `1 pass`, `4h`, `standard`, `carbon: off`, `carbon: 2`, `track: ...`, or a specific unification target):
 
 - `duration_minutes`: `150` (2.5 hours default — or `240` / custom if specified)
 - `mode`: `"unify"`

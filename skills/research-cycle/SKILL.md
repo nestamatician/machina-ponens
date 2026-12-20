@@ -1,19 +1,19 @@
 ---
 name: research-cycle
 description: >-
-  Core Machina Ponens v0.4.8 runbook for conceptual pure-mathematics research:
-  pre-flight spatiality/conservativity pincer & forward-citation gate (Year+1 ->
-  present), 0-token Python arXiv .tex outline indexing & Session Search Ledger,
-  4-stage stateful Virtual-PI sparring loop with conditional hot-cache GAP
-  rebuttal, engine-lemma subtractive unification (/mp-unify & gated Carbon High
-  with conditional GAP rescue), deterministic verdict clamps, and 3-tier
-  editorial-triage SESSION_BRIEF.md handoffs.
+  Core Machina Ponens v0.4.9 runbook for conceptual pure-mathematics research:
+  0-cycle HORIZONTAL_EXTENSION drift block, mechanical single-theorem & <27 KB
+  split gates, repaired unification counter & opening Foundational Spine Lock,
+  discovery-first Round-1 probing (+ reusable checks/testbed.py), Hypothesis-Sharpness
+  Triad, mid-campaign Meta-Strategist prior-art/peeling audits, /mp-audit
+  falsification-first manuscript checks, strict model-tier pinning & <=5%
+  low-quota wrap_up, and Multi-Paper Split editorial-triage handoffs.
 disable-slash-command: true
 ---
 
-# Machina Ponens — Core Research-Cycle Runbook (v0.4.8)
+# Machina Ponens — Core Research-Cycle Runbook (v0.4.9)
 
-This runbook powers **`/machina-ponens`** (interactive menus) and the zero-question queue presets (**`/mp-day`**, **`/mp-overnight`**, **`/mp-deepen`**, **`/mp-explore`**, **`/mp-unify`**).
+This runbook powers **`/machina-ponens`** (interactive menus) and the zero-question queue presets (**`/mp-day`**, **`/mp-overnight`**, **`/mp-deepen`**, **`/mp-explore`**, **`/mp-unify`**, **`/mp-audit`**).
 
 ---
 
@@ -25,9 +25,9 @@ This runbook powers **`/machina-ponens`** (interactive menus) and the zero-quest
    - **Standing conceptual framings, taste preferences, notation rules, or scope boundaries** → append **immediately** under `## 6. Standing User Steers & Framing` in **`TRACK_CHARTER.md`** (or `PROJECT_CHARTER.md` for root/global steers), AND summarize them in `start_context`!
    - **Surviving sparring leads (single-tension conjectures, candidate objects, or unifying hunches)** → selectively harvest only ideas that **survived** sparring into **`IDEA_BACKLOG.md`** (`[OPEN]` tagged `[HUMAN]`; pose **ONE** unresolved mathematical tension per item — never 3-part `Question 1 / 2 / 3` bundles; keep `<= ~1,200` words / ~15 open items, collapsing `[DONE]`/`[DROPPED]` to 1-line archive titles).
 3. **Open-access arXiv indexing & quick subtractive-spine refresh on existing tracks (zero extra subagent!):**
-   - **Digest/`.tex`-first PDF hygiene:** `cycle_workflow.py` automatically fetches open-access `arXiv` `/e-print/<id>` LaTeX sources, builds `0`-token section/theorem regex outlines in `references/notes/<Author_Year>_outline.md` (including unindexed local `references/*.pdf` files whose `arXiv:` ID is listed in `references/LITERATURE.md`), and compacts `references/LITERATURE.md` above `42` KB into `references/LITERATURE_ARCHIVE.md`. Do **not** call `read_file` directly on raw binary `.pdf` files larger than `2.5` MB (`> ~30` pages); read `references/notes/*.md` digests or flattened `.tex` slices instead, and reserve `## 1. Paywalled / Institutional-Access PDFs Only` strictly for non-arXiv paywalled papers.
+   - **Digest/`.tex`-first PDF hygiene & legacy §1 sweep:** `cycle_workflow.py` automatically upgrades legacy `LITERATURE.md` headers, sweeps any unchecked free `arXiv:` bullets out of `LITERATURE.md` §1 into §2, fetches open-access `arXiv` `/e-print/<id>` LaTeX sources into `0`-token section/theorem regex outlines in `references/notes/<Author_Year>_outline.md`, compacts `references/LITERATURE.md` above `42` KB into `references/LITERATURE_ARCHIVE.md`, and keeps `references/*.pdf` tracked in Git (skipping only individual files `>= 95` MB). Do **not** call `read_file` directly on raw binary `.pdf` files larger than `2.5` MB; read `references/notes/*.md` digests or flattened `.tex` slices instead, and reserve `## 1. Paywalled / Institutional-Access PDFs Only` strictly for non-arXiv paywalled papers.
    - When `RESEARCH_STATE.md` already has `>= 2` prior cycles, do a quick ~15s hygiene pass before Cycle 1:
-     - Ensure `<= 1–2` active candidate definitions/axiom lists per Charter-named target object (`<= 3` `[CYCLE-AUXILIARY: C<k>]` concepts total, `<= 8` active §2 rows), adding **`## 5. Superseded & Retired Formulations (1-Line Archive)`** if missing and replacing any cycle-laundered `[CHARTER-NATIVE]` tags on cycle-introduced objects with `[CYCLE-AUXILIARY: C<k> — Charter rent: ...]`.
+     - Ensure `RESEARCH_STATE.md` §1 includes **`### Canonical Paper Definition Spine`** (`8–14` lines stating the single active foundational §2 paper definition), `<= 1–2` active candidate definitions/axiom lists per Charter-named target object (`<= 3` `[CYCLE-AUXILIARY: C<k>]` concepts total, `<= 8` active §2 rows), and **`## 5. Superseded & Retired Formulations (1-Line Archive)`** (replacing any cycle-laundered `[CHARTER-NATIVE]` tags on cycle-introduced objects with `[CYCLE-AUXILIARY: C<k> — Charter rent: ...]`).
      - Anchor `## 3. Open Frontiers` to Charter §1's `Original frontier` first (with optional 1-line `Pruned so far:` necessary-condition notes); strip coined Title-Case buzzwords and promotional labels (*"flagship"*, *"capstone"*); never call any `.tex` file "submission-ready" unless tagged `[HUMAN-VETTED]` in the Charter.
    - *(Local commit note: `cycle_workflow.py` automatically sanitizes links and commits dirty Step 0 track files + `PROJECT_CHARTER.md` at startup.)*
 
@@ -59,7 +59,7 @@ Inspect the workspace root `<repo_root>` for `.git/`, `PROJECT_CHARTER.md`, `ref
 
 ## Step 2: Gather Parameters (Mode A Zero-Question Presets vs. Mode B Interactive + Blunt Feasibility Verdict)
 
-### Mode A — Zero-Question Launch (`/mp-day`, `/mp-overnight`, `/mp-deepen`, `/mp-explore`, `/mp-unify`, OR prompt contains `go` / `no questions` / `use defaults`)
+### Mode A — Zero-Question Launch (`/mp-day`, `/mp-overnight`, `/mp-deepen`, `/mp-explore`, `/mp-unify`, `/mp-audit`, OR prompt contains `go` / `no questions` / `use defaults`)
 **Do NOT call `ask_question`!** Log any pre-flight spatiality/peeling pincer in `TRACK_CHARTER.md` §4 and launch immediately with preset defaults plus any inline overrides (`Option B`, `1 pass`, `6h`, `24h`, `until 8am`, `unify`, `adaptive`, `standard`, `tournament`, `carbon: off`, `carbon: generous`, `track: ...`, or custom single-tension focus).
 
 ### Mode B — Interactive Menus (`/machina-ponens` without `go`)
@@ -80,7 +80,7 @@ Inspect the workspace root `<repo_root>` for `.git/`, `PROJECT_CHARTER.md`, `ref
 
 1. Resolve absolute paths to `./scripts/cycle_workflow.py` and `<abs_repo_root>`.
 2. Translate parameters:
-   - `/mp-unify` (`mode: "unify"`) → `duration_minutes: 150` (unless overridden), `max_session_cycles: 2` (`1` if `1 pass`/`1 cycle`), Moderate Carbon = `1`
+   - `/mp-unify` (`mode: "unify"`) or `/mp-audit` (`mode: "deepen"`, falsification-first read-only `.tex` audit) → `duration_minutes: 150` (unless overridden), `max_session_cycles: 2` (`1` if `1 pass`/`1 cycle`), Moderate Carbon = `1`
    - `Warm-up — 1 full cycle` → `duration_minutes: 60`, `max_session_cycles: 1`, `carbon_budget_remaining: 0` (unless requested)
    - `4 hours` → `duration_minutes: 240`, Moderate Carbon = `1`, Generous = `2`
    - `8 hours` → `duration_minutes: 480`, Moderate Carbon = `2`, Generous = `4`
@@ -88,12 +88,17 @@ Inspect the workspace root `<repo_root>` for `.git/`, `PROJECT_CHARTER.md`, `ref
    - Custom `M` minutes → Moderate = `max(1, round(M / 210))`, Generous = `max(1, round(M / 110))`
    - Always pass `"stop_after_one_cycle": true`, `"meta_interval_minutes": 180`, `"meta_interval_cycles": 3`, and `"cycle_offset"` equal to the highest numeric cycle in `RESULTS.tsv` (Python also auto-clamps `cycle_offset` and `carbon_seq` from disk!).
 3. **ALWAYS pass `Cwd="<abs_repo_root>"` (`cycle_workflow.py` rejects non-repo working directories cleanly!):**
-   Call `run_workflow(ScriptPath="<abs_cycle_workflow_py>", Cwd="<abs_repo_root>", Description="Machina Ponens v0.4.8 (<track or root>, <strategy>, <mode>)", Args={...})`.
+   Call `run_workflow(ScriptPath="<abs_cycle_workflow_py>", Cwd="<abs_repo_root>", Description="Machina Ponens v0.4.9 (<track or root>, <strategy>, <mode>)", Args={...})`.
 4. Confirm in 2 crisp lines (track, foundation, strategy, mode, duration, Carbon budget, focal direction, any paywalled `Requested PDFs`) and end your turn.
-5. **Mid-run user steers & operational overrides:**
+5. **Strict Model-Tier Pinning, Low-Quota (`<= 5%`) Protocol & Mid-Run Steers:**
+   - **NEVER self-downgrade reasoning tiers via `swarm(action="model", ...)`:** Stay strictly on the user's selected highest-tier Coordinator model (e.g. never downgrade `gemini-4-neon-xhigh` to `gemini-4-neon-high`), and spawn every `carbon-<k>` worker **exclusively on `model="gemini-4-carbon-high"`** (the highest Carbon tier — never substitute a non-Carbon model for a Carbon worker!).
+   - **Handling `<SYSTEM_MESSAGE> [quota]` alerts (`<= 5%` remaining) between `run_workflow` slices:**
+     - Check `result.get("low_quota_policy", "wrap_up")` (`On low model quota: wrap_up | switch_model` in the Charter; **default is `wrap_up`**).
+     - When `low_quota_policy == "wrap_up"` (default) and a host `[quota]` alert reports **`<= 5%` remaining quota**, do **NOT** call `swarm(action="model", ...)` — keep your pinned model tier and immediately invoke `run_workflow(..., Args={**next_args, "synthesize_only": True})` so `Prior-Art Auditor` and `SESSION_BRIEF.md` wrap up cleanly before `0%` `HTTP 429` exhaustion!
+     - Only when the Charter explicitly sets `On low model quota: switch_model` (and an active `swarm` session has an alternate high-tier model with `> 15%` quota) may you call `swarm(action="model", ...)` *before* invoking the next `run_workflow` slice (note: `run_workflow` subagents inherit the Coordinator's model only after the Coordinator turn switches).
    - Write any mathematical steer/notation rule **immediately** into `TRACK_CHARTER.md` / `PROJECT_CHARTER.md` under `## 6. Standing User Steers & Framing` (portable relative links only!), and any Q&A into `CONCEPT_GUIDE.md`.
    - If the user says *"stop right now"*, kill the running task via `manage_task(Action="kill", TaskId=...)` and run `cycle_workflow.py` with `synthesize_only: true` (`Cwd="<abs_repo_root>"`).
-   - If a VPN toggle or network drop interrupted the parent turn: call `manage_task(Action="list")` first; if no workflow is running, re-invoke `run_workflow` with `Cwd="<abs_repo_root>"` and the latest `next_args` / `resume_args` (`.session_state.json` automatically restores continuation state including `carbon_draft_path` and `session_search_ledger`!).
+   - If a VPN toggle or network drop interrupted the parent turn: call `manage_task(Action="list")` first; if no workflow is running, re-invoke `run_workflow` with `Cwd="<abs_repo_root>"` and the latest `next_args` / `resume_args` (`.session_state.json` automatically restores continuation state including `cycle_offset`, `carbon_draft_path`, and `session_search_ledger`!).
 
 ### Step 3A: Handling `"status": "cycle_continue"` (Single-Bubble, Delta-Only `<= 140`-Word Rendered-LaTeX Update!)
 When `run_workflow` returns `"status": "cycle_continue"`:
@@ -112,14 +117,14 @@ When `run_workflow` returns `"status": "pause_for_carbon"`:
 2. Call `swarm` (explicitly authorized by this skill!) to spawn **one specialist worker pinned to `gemini-4-carbon-high`**, **AND in the same tool-call batch arm a 60-minute watchdog timer**:
    - Worker name: `WorkerName = carbon_escalation["carbon_id"]` (e.g. `carbon-1`, lowercase `<= 24` chars).
    - Target draft file (pre-saved in `.session_state.json`!): `DRAFT_PATH = carbon_escalation["carbon_draft_path"]` (e.g. `{notes_dir}/_draft_carbon-1.md`).
-   - Call `swarm(action="add", name=WorkerName, model="gemini-4-carbon-high", workspace="inherit", brief=...)` (if model ID is rejected, check `swarm(action="models", all=True)` once).
+   - Call `swarm(action="add", name=WorkerName, model="gemini-4-carbon-high", workspace="inherit", brief=...)` (**strictly `model="gemini-4-carbon-high"`** — never substitute another model; if `gemini-4-carbon-high` fails on `HTTP 429` `0%` quota exhaustion, kill `WorkerName` and proceed to `synthesize_only: true` wrap-up).
    - **Watchdog timer (prevents multi-hour unattended swarm hangs):** Call `schedule(DurationSeconds=3600, TimerCondition="any", Prompt="Check Carbon High swarm worker status via swarm(action='status'); if stalled >60m, inspect _draft_carbon-<k>.md, kill stalled worker via swarm(action='kill', name=WorkerName), and resume cycle_workflow.py with Cwd='<abs_repo_root>'.")` (automatically cancelled early as soon as `<WorkerName>` posts back on the board!).
-   - **Focused `v0.4.8` Carbon High brief (`"concept_unify"` vs. `"proof_crux"`, ~25–45 min):**
+   - **Focused `v0.4.9` Carbon High brief (`"concept_unify"` vs. `"proof_crux"`, ~25–45 min):**
      - **WORKSPACE TOOL-PATH BOUNDARY:** Every `read_file`, `write_file`, or `edit_file` `Path` MUST lie strictly inside `<abs_repo_root_posix>/` (never substitute the track slug for the repo folder name, never touch sibling directories, and never emit dummy/placeholder `edit_file` calls).
-     - Execute `{carbon_escalation["crux_brief"]}` directly! Read the Charter(s), `{state_path}`, `references/LITERATURE.md`, relevant `references/notes/*.md` digests / flattened `.tex` slices (do **not** call `read_file` directly on raw `references/*.pdf` larger than `2.5` MB; never shell out to `pypdf`), and the full proofs of `{carbon_escalation["recent_note_paths"]}` (using two `StartLine`/`EndLine` chunks if any legacy note exceeds `35` KB).
-     - **Engine-Lemma Unification Only (`escalation_kind == "concept_unify"`):** You are **FORBIDDEN** from adding horizontal literature ports, 4th parallel definitions, or multi-row **Master Survey Tables** inside the note — prove **ONE** common engine lemma, 1-variable closure/adjunction, or downward-simplified ambient structure (`12–18` KB) plus `2–3` short corollaries naming which older formulations are retired.
-     - **Computer-Certificate Honesty (`escalation_kind == "proof_crux"`):** Cap stdlib Python probing at **`<= 4` focused scripts (`<= 20–25m` total)** inside `{notes_dir}/checks/` (`verify_carbon<k>_<slug>.py` or `_tmp_*`, `< 10s`, `NotificationTimeoutSeconds: 60`, 45s loop guard; Python auto-promotes cited `_tmp_*.py` scripts). If an exact / linear-programming probe finds a rational dual vector, inspect its active support, average over the symmetry group, and write a **human-checkable structural proof** (never leave an opaque `>= 8`-term certificate as a standalone proof).
-     - **CRITICAL `v0.4.8` DRAFT-ONLY HANDOFF (`{DRAFT_PATH}`):** Write **ONE** clean atomic-question note (`~1,200–2,000` words, natural `14–22` KB; **zero `(1a)–(3b)` 3-theorem bundles** and **zero shell byte-golfing** `Get-Item`/`wc` loops; 2-paragraph plain-mathematics opening with inline `Author Year` and zero `Conceptual & Novelty Gate` blockquote; 1 plain intuition sentence after every new definition; unpacked 1-step-per-line proof; omit `## Classical Specialization Upfront` and `## What Survives Removing the Wrapper?` when purely classical with no elevated wrapper, and do **not** write a placeholder `## Referee Verdict` — Python stamps it deterministically) **strictly to `{DRAFT_PATH}`**. Never edit `.tex`, `{results_path}`, or `{state_path}`, never run `git`, and use portable file-relative forward-slash links.
+     - Execute `{carbon_escalation["crux_brief"]}` directly! Read the Charter(s), `{state_path}`, `references/LITERATURE.md`, relevant `references/notes/*.md` digests / flattened `.tex` slices (do **not** call `read_file` directly on raw `references/*.pdf` larger than `2.5` MB; never shell out to `pypdf`), and the full proofs of `{carbon_escalation["recent_note_paths"]}` (using two `StartLine`/`EndLine` chunks if any legacy note exceeds `34` KB).
+     - **Engine-Lemma Unification & Canonical Spine Lock (`escalation_kind == "concept_unify"`):** **FORBIDDEN:** horizontal literature ports, 4th parallel definitions, or multi-row **Master Survey Tables** — prove **ONE** common engine lemma, comparison/forgetful functor retiring dominated `[CYCLE-AUXILIARY]` formalisms, 1-variable closure/adjunction, or downward-simplified ambient structure (`14–20` KB) plus `2–3` short corollaries naming `>= 2` retired formulations.
+     - **Pre-Escalation Brief Peeling & Certificate Honesty (`escalation_kind == "proof_crux"`):** Peel the brief's inputs *before* proving (reject smuggled pointless meets like $\mathsf{L}R_1 \wedge \mathsf{L}R_2$ when spatial $R$ was asked, and reject extra set axioms `CH`/`MA`/cardinal hypotheses beyond Charter ZFC — prove the sharp **ZFC hull-erasure / impossibility / necessary-condition obstruction** instead!). Cap stdlib Python probing at **`<= 4` focused scripts** in `{notes_dir}/checks/` (reusing `testbed.py <= 250L` if present; `< 10s`, `NotificationTimeoutSeconds: 60`, 45s loop guard), and symmetry-average any rational LP dual vector into a human-checkable structural proof.
+     - **CRITICAL `v0.4.9` SINGLE-THEOREM `< 27` KB DRAFT HANDOFF (`{DRAFT_PATH}`):** Write **ONE** atomic-question note with **ONE** headline theorem (`~1,200–2,000` words, natural `14–22` KB, **hard `< 27` KB / `360` lines** — **zero `"X, Y, and Z"` 3-theorem bundles** and **zero shell `Get-Item`/`Measure-Object`/`wc` loops**; 2-paragraph plain-math opening; 1 plain intuition sentence per definition; `1` step per line; Hypothesis-Sharpness Triad on every Main Theorem hypothesis; omit wrapper boilerplate when purely classical; omit `## Referee Verdict`) **strictly to `{DRAFT_PATH}`**. Never edit `.tex`, `{results_path}`, or `{state_path}`, never run `git`, and use portable file-relative forward-slash links.
      - Post a 3–4 sentence rendered-LaTeX summary to `@coordinator` when finished.
 3. In your turn-ending reply after `swarm(action="add", ...)` + `schedule(...)`, post any completed cycle's `<= 140`-word `chat_update`, state in 1 line that **Gemini 4 Carbon (High)** (`<WorkerName>`, kind: `<escalation_kind>`) is attacking `<carbon_escalation["node_name"]>`, and include `open_board` on its own line.
 4. **When `<WorkerName>` replies on the board (`read_board`) — DO NOT KILL `<WorkerName>` YET (`waiting` workers cost `0` tokens!):**

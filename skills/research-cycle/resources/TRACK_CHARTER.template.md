@@ -27,8 +27,9 @@
 - **Out of scope / forbidden primitives:** ...
 - **Pre-flight spatiality / conservativity pincer & approaches already rejected:** ...
 
-## 5. Track Git Sync Override
+## 5. Track Git Sync & Quota Override
 - **Auto-push on session end:** inherit *(inherit from `PROJECT_CHARTER.md`, or explicitly override with `yes` / `no` for this track)*
+- **On low model quota:** inherit *(inherit from `PROJECT_CHARTER.md`, or explicitly override with `wrap_up` / `switch_model`)*
 
 ## 6. Standing User Steers & Framing
 - *(Mid-run user taste rules, notation conventions, conceptual framings, and standing constraints for this track are appended here immediately so every fresh cycle and future chat inherits them on Turn 1.)*

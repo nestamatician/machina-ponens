@@ -1,7 +1,7 @@
 ---
 name: mp-explore
 description: >-
-  Zero-question Machina Ponens v0.4.8 open-exploration preset (ready to queue):
+  Zero-question Machina Ponens v0.4.9 open-exploration preset (ready to queue):
   4 hours, Explore mode (classical-first converses, classical-input separating
   witnesses, proof-generated concept invention, downward ambient simplification),
   4-stage Virtual-PI Tournament strategy with conditional hot-cache GAP
@@ -10,7 +10,7 @@ description: >-
 
 # `/mp-explore` — Instant Explore Queue (4h | Explore | Virtual-PI Tournament | Carbon: 1)
 
-Read and execute `../research-cycle/SKILL.md` (v0.4.8) immediately in **Mode A (Zero-Question Launch — DO NOT call `ask_question`!)**, passing explicit `Cwd="<abs_repo_root>"` to `run_workflow` with these preset defaults (overriding any item written after `/mp-explore`, e.g., `overnight`, `adaptive`, `standard`, `carbon: off`, `Option B`, `track: ...`):
+Read and execute `../research-cycle/SKILL.md` (v0.4.9) immediately in **Mode A (Zero-Question Launch — DO NOT call `ask_question`!)**, passing explicit `Cwd="<abs_repo_root>"` to `run_workflow` with these preset defaults (overriding any item written after `/mp-explore`, e.g., `overnight`, `adaptive`, `standard`, `carbon: off`, `Option B`, `track: ...`):
 
 - `duration_minutes`: `240` (4 hours — or `480` if the user wrote `overnight`)
 - `mode`: `"explore"`

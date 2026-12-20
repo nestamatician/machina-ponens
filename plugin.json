@@ -1,12 +1,13 @@
 {
   "name": "machina-ponens",
   "displayName": "Machina Ponens",
-  "description": "Antigravity harness for conceptual pure-mathematics research (v0.4.8): discovery-ordered 4-stage Virtual-PI sparring loop, 0-token arXiv .tex outline indexing, conditional hot-cache GAP rebuttal, engine-lemma subtractive unification (/mp-unify), deterministic verdict clamps, and editorial-triage briefs.",
-  "version": "0.4.8",
+  "description": "Antigravity harness for conceptual pure-mathematics research (v0.4.9): single-theorem <27 KB split gates, 0-cycle horizontal-drift block, Foundational Spine Lock, discovery-first Python probing (+ checks/testbed.py), Hypothesis-Sharpness Triad, /mp-audit read-only .tex falsification, and Multi-Paper Split briefs.",
+  "version": "0.4.9",
   "suggestedPrompts": [
     "/machina-ponens",
     "/mp-day",
     "/mp-overnight",
-    "/mp-unify"
+    "/mp-unify",
+    "/mp-audit"
   ]
 }
