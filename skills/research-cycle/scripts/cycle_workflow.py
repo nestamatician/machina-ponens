@@ -1,29 +1,39 @@
-"""Time-boxed, stateful Virtual-PI pure-mathematics research workflow for Machina Ponens (v0.4.9).
+"""Time-boxed, stateful Virtual-PI pure-mathematics research workflow for Machina Ponens (v0.5.0).
 
 Runs via `run_workflow(ScriptPath=..., Cwd=..., Args=...)`.
-Key v0.4.9 upgrades:
-  - Unification starvation & single-theorem gates:
-      (1) Fix `notes_since_last_unify` reset (`is_unify_pass=is_unify_cycle`, reset only on `is_unify_pass`
-          or `>= 2` genuine `retired_formulations`), clamp additive `UNIFYING_CONCEPT` with `0` retirements,
-          and reserve opening Carbon #1 for `Foundational Spine Lock` when foundations are unsettled.
-      (2) Mechanical single-theorem schemas (`headline_question`, `top_level_theorem_count`, `< 27` KB /
-          `360`-line Turn-2b theorem-split gate, `> 34` KB two-chunk Cold Referee reads, `>= 3` theorem clamp).
-      (3) Zero-cycle `HORIZONTAL_EXTENSION` block (`ambient_change_kind`: `CHARTER_NATIVE | DOWNWARD_DROP |
-          CHARTER_PROTOTYPE | HORIZONTAL_EXTENSION`), Charter-anchored `next_cycle_focal_tension`, and
-          `Meta-Strategist` execution across Carbon boundaries (with mid-campaign prior-art & peeling checks).
-  - Deep-math discovery & rigor clamps:
-      (4) Pre-escalation Carbon brief peeling, sub-object/hull erasure check, ZFC impossibility/independence
-          gear, `uses_extra_set_axioms_beyond_charter` clamp at `SHARPENS_PRIOR_ART`, 4-tier Referee rubric,
-          `### Canonical Paper Definition Spine` in `RESEARCH_STATE.md` §1, Multi-Paper Split triage,
-          2-step `deepen` Lemma Ladders, discovery-first Round-1 probing + reusable `checks/testbed.py`,
-          Hypothesis-Sharpness Triad, Cycle-1 unvetted-`.tex` stress-testing, `>= 95` MB git staging guard,
-          `On low model quota: wrap_up | switch_model`, legacy `LITERATURE.md` sweep, and inlined word counts.
+Key v0.5.0 upgrades:
+  - Epistemic humility, read-only Referee & true unification accounting:
+      (1) Provisional working spines (`Active Working Spine (Provisional — Open to Falsification)`,
+          `working_spine_consolidated`), mandatory Fragile Seams & Human Verification Checklists,
+          strict dedicated-pass unification resets (`notes_since_last_unify` resets ONLY on verified
+          `CRISP` unification passes; pre-cycle retirement validation; mode-independent 5-pass ceiling),
+          and planned milestone Carbon scheduling + Late-Campaign Carbon Unification Harvest.
+      (2) Strictly read-only Cold Hostile Referee (`sha256` draft lock), deadline-safe `MINOR_ERRATA`
+          (`>= 10m`) and `GAP` (`>= 20m`) hot-cache rebuttals, Verbatim `.tex` Quote Gate, executable
+          `checks/testbed.py` regression gate, and unconditional `## Audit & Verification Footer` overwrite
+          so `apply_verdict_clamp()` overrides are never dropped.
+      (3) Built-in Cold Senior Campaign Referee (`/mp-critique`) with direct `.tex` cross-check, hostile
+          Python probing, Axiom-Independence & Pairwise Composition checks, 4-Bucket Machinery Necessity
+          Verdicts, and binding spine-reopen / drift-freeze / `STOP_EARLY` authority.
+  - Upstream atomicity, Gemini-first structured working notes & thin-pointer longevity:
+      (4) Default 1-cycle thin-pointer slicing (`<= 1,200` B JSON return + `< 80` B `resume_session`
+          handoff; opt-in `cycles_per_slice > 1`), rolling dynamic `min_cycle_margin_min`, delta-only
+          Prior-Art Auditor with 3-file demotion sync, `< 45s` `fast_wrap_up`, and `TRACK_REQUIRED` guard.
+      (5) Upstream `active_direction` atomicity splitter (`<= 120` w), `PI Critic` contract diet
+          (`<= 120` w contract, `<= 2` pushbacks), preserved winning discovery probes, word/byte/part
+          `analyze_note_structure()` gate on BOTH regular and Carbon drafts (deleting the 360-line cliff),
+          and Gemini-first `[Ambient | Foundation | Frozen-Quantifiers]` working-note headers.
+      (6) Two-sided natural-language `search_web` guard, `export.arxiv.org` XML API ID verification,
+          persistent gitignored `references/arxiv_tex/` + `24` KB balanced-brace/`revtex4` outlines,
+          Charter §3 File Map + local `.tex` outlines + `AUDIT_LEDGER.tsv`, `>= 16` KB guaranteed
+          `RESEARCH_STATE.md` bundle floor, and anti-gaming state validation.
 """
 
 import asyncio
 import ctypes
 from datetime import datetime
 import gzip
+import hashlib
 import io
 import json
 import os
@@ -31,73 +41,36 @@ from pathlib import Path
 import random
 import re
 import shutil
+import statistics
 import subprocess
+import sys
 import tarfile
+import textwrap
 import time
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple, Union
 import urllib.error
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
+
+os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
+sys.dont_write_bytecode = True
+
+MP_VERSION = "0.5.0"
+MAX_PASSES_WITHOUT_UNIFY = 5
+
+if "args" not in globals():
+    args: Dict[str, Any] = {}
+if "log" not in globals():
+    def log(*_a: Any, **_kw: Any) -> None:
+        pass
+if "phase" not in globals():
+    def phase(*_a: Any, **_kw: Any) -> None:
+        pass
 
 
 # ---------------------------------------------------------------------------
-# Resolve track paths first (needed to read `.session_state.json` & `RESULTS.tsv`)
-# ---------------------------------------------------------------------------
-raw_track = str(args.get("track", "")).strip().lower()
-track = re.sub(r"[^a-z0-9_-]+", "-", raw_track).strip("-_")
-if track in ("default", "root", "main"):
-    track = ""
-
-if track:
-    track_label = track
-    track_root = f"auto_notes/tracks/{track}"
-    track_charter_path = f"{track_root}/TRACK_CHARTER.md"
-    state_path = f"{track_root}/RESEARCH_STATE.md"
-    results_path = f"{track_root}/RESULTS.tsv"
-    brief_path = f"{track_root}/SESSION_BRIEF.md"
-    backlog_path = f"{track_root}/IDEA_BACKLOG.md"
-    notes_dir = f"{track_root}/notes"
-    briefs_dir = f"{track_root}/briefs"
-    git_diff_scope = f" -- {track_root}"
-    commit_prefix = f"research({track}/cycle-{{cycle}})"
-else:
-    track_label = "root"
-    track_root = "."
-    track_charter_path = ""
-    state_path = "RESEARCH_STATE.md"
-    results_path = "RESULTS.tsv"
-    brief_path = "SESSION_BRIEF.md"
-    backlog_path = "IDEA_BACKLOG.md"
-    notes_dir = "auto_notes"
-    briefs_dir = "auto_notes/briefs"
-    git_diff_scope = (
-        " -- . ':(exclude)auto_notes/tracks'"
-        if Path("auto_notes/tracks").exists()
-        else ""
-    )
-    commit_prefix = "research(cycle-{cycle})"
-
-checks_dir = f"{notes_dir}/checks"
-repo_root_resolved = Path.cwd().resolve()
-repo_root_posix = str(repo_root_resolved).replace("\\", "/")
-allow_init = bool(args.get("allow_init", False))
-looks_like_project_repo = any(
-    (repo_root_resolved / marker).exists()
-    for marker in (".git", "PROJECT_CHARTER.md", "auto_notes", "references", "RESEARCH_STATE.md")
-)
-cwd_guard_failed = not (looks_like_project_repo or allow_init)
-if not cwd_guard_failed:
-    Path(notes_dir).mkdir(parents=True, exist_ok=True)
-    Path(briefs_dir).mkdir(parents=True, exist_ok=True)
-    Path(checks_dir).mkdir(parents=True, exist_ok=True)
-    Path("references").mkdir(parents=True, exist_ok=True)
-
-session_state_path = Path(notes_dir) / ".session_state.json"
-lock_path = Path(notes_dir) / ".running.lock"
-
-
-# ---------------------------------------------------------------------------
-# Compaction-safe `.session_state.json` backfill (`session_id`-scoped)
+# Constants, Schemas & Track-Agnostic Pure Primitives
 # ---------------------------------------------------------------------------
 CONTINUATION_KEYS = (
     "session_id",
@@ -106,9 +79,11 @@ CONTINUATION_KEYS = (
     "cycle_offset",
     "session_start_cycle_offset",
     "verified_passes_this_session",
+    "attempted_passes_this_session",
     "regular_cycles_this_session",
     "notes_since_last_unify",
     "force_inprocess_unify_next",
+    "working_spine_consolidated",
     "opening_spine_locked",
     "carbon_seq",
     "carbon_draft_path",
@@ -120,6 +95,7 @@ CONTINUATION_KEYS = (
     "session_start_sha",
     "recent_cycles",
     "meta_history",
+    "pass_durations_min",
     "requested_pdfs",
     "already_escalated_nodes",
     "carbon_budget_remaining",
@@ -133,50 +109,310 @@ CONTINUATION_KEYS = (
     "active_direction",
     "last_macro_direction",
     "next_cycle_focal_tension",
+    "queued_ladder_steps",
+    "foundational_ladder",
+    "active_conjecture",
     "session_search_ledger",
+    "last_prior_art_audited_cycle",
+    "pending_prior_art_notes",
+    "last_campaign_referee_cycle",
     "start_context",
     "max_session_cycles",
     "stop_after_one_cycle",
+    "cycles_per_slice",
+    "method_prior_idx",
 )
 
-eff_args = dict(args)
+VALID_MODES = ("balanced", "explore", "deepen", "unify")
+GENERIC_DIRECTIONS = {
+    "pick the highest-leverage open frontier in research_state.md / idea_backlog.md",
+    "auto-pick highest-leverage open frontier",
+    "auto-pick the highest-leverage open frontier in research_state.md / idea_backlog.md",
+}
+
+# Module-level runtime state populated by `_init_runtime_context(raw_args)`
+raw_track = ""
+track = ""
+track_label = "root"
+track_root = "."
+track_charter_path = ""
+state_path = "RESEARCH_STATE.md"
+results_path = "RESULTS.tsv"
+brief_path = "SESSION_BRIEF.md"
+backlog_path = "IDEA_BACKLOG.md"
+concept_guide_path = "CONCEPT_GUIDE.md"
+notes_dir = "auto_notes"
+briefs_dir = "auto_notes/briefs"
+checks_dir = "auto_notes/checks"
+audit_ledger_path = "auto_notes/AUDIT_LEDGER.tsv"
+referee_audit_path = "auto_notes/REFEREE_AUDIT.md"
+companion_parking_path = "auto_notes/COMPANION_PARKING.md"
+workflow_log_path = Path("auto_notes/.workflow_last_cycle.log")
+session_state_path = Path("auto_notes/.session_state.json")
+lock_path = Path("auto_notes/.running.lock")
+git_diff_scope = ""
+commit_prefix = "research(cycle-{cycle})"
+repo_root_resolved = Path.cwd().resolve()
+repo_root_posix = str(repo_root_resolved).replace("\\", "/")
+allow_init = False
+cwd_guard_failed = False
+track_required_list: Optional[List[str]] = None
+
+eff_args: Dict[str, Any] = {}
 saved_state: Dict[str, Any] = {}
-if session_state_path.is_file() and not bool(args.get("fresh_session", False)):
-    try:
-        cand = json.loads(session_state_path.read_text(encoding="utf-8"))
-        if isinstance(cand, dict) and (time.time() - float(cand.get("saved_at", 0.0))) < 64800.0:
-            saved_state = cand
-    except Exception:
-        saved_state = {}
-
-req_sid = str(args.get("session_id") or "").strip()
-saved_sid = str(saved_state.get("session_id") or "").strip()
 is_continuation = False
-if saved_state:
-    if req_sid and req_sid == saved_sid:
-        is_continuation = True
-    elif not req_sid and (
-        args.get("session_deadline_epoch") is not None
-        or bool(args.get("synthesize_only", False))
-        or bool(args.get("carbon_draft_path"))
-    ):
-        is_continuation = True
-
-if is_continuation:
-    for k in CONTINUATION_KEYS:
-        if eff_args.get(k) is None and saved_state.get(k) is not None:
-            eff_args[k] = saved_state[k]
-
 start_time = time.time()
-session_id = (
-    str(eff_args.get("session_id") or "").strip()
-    or f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_{os.getpid()}"
-)
+session_id = ""
+detected_max_cycle = 0
+cycle_offset = 0
+session_start_cycle_offset = 0
+detected_max_carbon = 0
+carbon_seq = 0
+duration_minutes = 240.0
+total_session_minutes = 240.0
+mode = "balanced"
+strategy = "tournament"
+direction = ""
+active_direction_in = ""
+active_mode_in = "balanced"
+start_context = ""
+meta_interval_minutes = 180.0
+meta_interval_cycles = 3
+carbon_budget_remaining = 0
+already_escalated_nodes: List[str] = []
+already_escalated_lower: Set[str] = set()
+adaptive_tournament_cycles = 3
+adaptive_burst_active = False
+active_strategy = "tournament"
+cycles_since_meta = 0
+regular_cycles_this_session = 0
+verified_passes_this_session = 0
+attempted_passes_this_session = 0
+notes_since_last_unify = 0
+force_inprocess_unify_next = False
+working_spine_consolidated = False
+opening_spine_locked = False
+incoming_carbon_draft_path = ""
+incoming_carbon_draft_meta: Dict[str, Any] = {}
+next_cycle_focal_tension_in = ""
+last_macro_direction_in = ""
+prior_search_ledger: List[str] = []
+stop_after_one_cycle = True
+cycles_per_slice = 1
+synthesize_only = False
+fast_wrap_up = False
+standalone_critique = False
+request_carbon_next = "none"
+requested_carbon_brief = ""
+max_session_cycles = 14
+session_deadline_epoch = 0.0
+last_meta_epoch = 0.0
+wrapup_reserve_min = 12.0
+min_cycle_margin_min = 38.0
+prior_recent_cycles: List[dict] = []
+prior_meta_history: List[dict] = []
+prior_requested_pdfs: List[str] = []
+pass_durations_min_in: List[float] = []
+queued_ladder_steps_in: List[str] = []
+foundational_ladder_in: List[dict] = []
+active_conjecture_in: Dict[str, Any] = {}
+last_prior_art_audited_cycle_in = 0
+pending_prior_art_notes_in: List[str] = []
+last_campaign_referee_cycle_in = 0
+method_prior_idx_in = 0
+today = datetime.now().strftime("%Y-%m-%d")
+session_stamp = datetime.now().strftime("%Y-%m-%d_%H%M")
+start_sha = "untracked"
+primary_foundation = "classical"
+low_quota_policy = "wrap_up"
+_workflow_log_lines: List[str] = []
+
+
+def wlog(msg: str) -> None:
+    """Record verbose workflow telemetry into `.workflow_last_cycle.log` and call `log()` cleanly."""
+    ts = datetime.now().strftime("%H:%M:%S")
+    line = f"[{ts}] {msg}"
+    _workflow_log_lines.append(line)
+    try:
+        workflow_log_path.parent.mkdir(parents=True, exist_ok=True)
+        with workflow_log_path.open("a", encoding="utf-8", newline="\n") as f:
+            f.write(line + "\n")
+    except Exception:
+        pass
+    try:
+        log(msg)
+    except Exception:
+        pass
+
+
+def check_track_required(raw_track_str: str, repo_root: Optional[Path] = None) -> Optional[List[str]]:
+    """Reject empty `track=""` before lock creation when `auto_notes/tracks/*` exists without root `RESEARCH_STATE.md`."""
+    cleaned = str(raw_track_str or "").strip().lower()
+    if cleaned in ("root", "default", "main"):
+        return None
+    if cleaned:
+        return None
+    root = (repo_root or Path.cwd()).resolve()
+    if (root / "RESEARCH_STATE.md").is_file():
+        return None
+    tracks_dir = root / "auto_notes" / "tracks"
+    if not tracks_dir.is_dir():
+        return None
+    found = sorted(d.name for d in tracks_dir.iterdir() if d.is_dir() and not d.name.startswith("."))
+    return found if found else None
+
+
+def compute_dynamic_margin(
+    pass_durations_min: Iterable[float],
+    curr_strategy: str,
+    total_sess_min: float,
+    unaudited_delta_passes: int = 0,
+) -> float:
+    """Rolling dynamic cycle margin: `median(last_4_passes) + est_wrapup_min` (`W4-3`)."""
+    valid = [float(x) for x in (pass_durations_min or []) if isinstance(x, (int, float)) and 2.0 <= float(x) <= 180.0]
+    if valid:
+        est_next = float(statistics.median(valid[-4:]))
+    else:
+        est_next = 38.0 if str(curr_strategy or "tournament").lower() == "tournament" else 22.0
+    est_wrapup = 11.0 if int(unaudited_delta_passes or 0) >= 2 else 5.0
+    raw_margin = est_next + est_wrapup
+    if total_sess_min < 45.0:
+        return round(min(raw_margin, max(10.0, total_sess_min * 0.25)), 1)
+    return round(min(max(raw_margin, 18.0), 85.0), 1)
+
+
+def enforce_active_direction_atomicity(raw_dir: str, max_words: int = 120) -> Tuple[str, List[str]]:
+    """Scope multi-clause `(1)... (2)...` or `> 120`-word `active_direction` strings to 1 atomic question (`U31.1`)."""
+    txt = re.sub(r"\s+", " ", str(raw_dir or "")).strip()
+    if not txt:
+        return txt, []
+    # Detect numbered multi-task lists `(1) ... (2) ...`
+    numbered_parts = re.split(r"(?<!\w)\(\d+\)\s+", txt)
+    if len(numbered_parts) >= 3:
+        prefix = numbered_parts[0].strip(" :;-—")
+        tasks = [p.strip(" ;.") for p in numbered_parts[1:] if p.strip()]
+        if len(tasks) >= 2:
+            first_task = f"{prefix}: {tasks[0]}" if (prefix and len(prefix.split()) <= 25) else tasks[0]
+            first_words = first_task.split()
+            if len(first_words) > max_words:
+                first_task = " ".join(first_words[:max_words]).rstrip(" ,;:") + "..."
+            return first_task, tasks[1:]
+    words = txt.split()
+    if len(words) <= max_words:
+        return txt, []
+    # Split on sentence boundary near `max_words`
+    sents = re.split(r"(?<=[.?!])\s+", txt)
+    head_parts: List[str] = []
+    tail_parts: List[str] = []
+    used = 0
+    for s in sents:
+        sw = len(s.split())
+        if head_parts and used + sw > max_words:
+            tail_parts.append(s)
+        else:
+            head_parts.append(s)
+            used += sw
+    head = " ".join(head_parts).strip()
+    if len(head.split()) > max_words:
+        head = " ".join(head.split()[:max_words]).rstrip(" ,;:") + "..."
+    queued = [" ".join(tail_parts).strip()] if tail_parts else []
+    return head, queued
+
+
+def build_thin_return_payload(
+    base_payload: Dict[str, Any],
+    max_bytes: int = 1200,
+    include_carbon_block: bool = False,
+) -> Dict[str, Any]:
+    """Build a compact `<= 1,200`-byte `run_workflow` return payload with `< 80` B `thin_next_args` (`U1`)."""
+    out = dict(base_payload)
+    if include_carbon_block:
+        return out
+    encoded = json.dumps(out, ensure_ascii=False).encode("utf-8")
+    if len(encoded) <= max_bytes:
+        return out
+    # Trim verbose prose fields progressively until payload strictly fits `<= max_bytes`
+    for field_name in ("meta_update", "charter_refutation_alert", "chat_update"):
+        if field_name in out and isinstance(out[field_name], str) and out[field_name]:
+            while len(json.dumps(out, ensure_ascii=False).encode("utf-8")) > max_bytes and len(out[field_name]) > 48:
+                cut = max(40, int(len(out[field_name]) * 0.72))
+                out[field_name] = out[field_name][:cut].rstrip() + "..."
+            if len(json.dumps(out, ensure_ascii=False).encode("utf-8")) <= max_bytes:
+                return out
+    # Drop optional non-essential keys if still slightly over cap
+    for opt_k in ("uncommitted_mp_files", "meta_update", "charter_refutation_alert", "note_path"):
+        if opt_k in out and len(json.dumps(out, ensure_ascii=False).encode("utf-8")) > max_bytes:
+            out.pop(opt_k, None)
+    return out
+
+
+def hydrate_session_args(
+    raw_args: Dict[str, Any],
+    saved: Dict[str, Any],
+) -> Tuple[Dict[str, Any], bool]:
+    """Hydrate `.session_state.json` authoritatively on disk while honoring explicit delta overrides (`U1`, `U27.2`)."""
+    eff = dict(raw_args or {})
+    req_sid = str(eff.get("session_id") or "").strip()
+    saved_sid = str(saved.get("session_id") or "").strip()
+    resume_flag = bool(eff.get("resume_session", False))
+    is_cont = False
+    if saved:
+        if resume_flag:
+            is_cont = True
+        elif req_sid and req_sid == saved_sid:
+            is_cont = True
+        elif not req_sid and (
+            eff.get("session_deadline_epoch") is not None
+            or bool(eff.get("synthesize_only", False))
+            or bool(eff.get("fast_wrap_up", False))
+            or bool(eff.get("carbon_draft_path"))
+        ):
+            is_cont = True
+
+    if is_cont:
+        for k in CONTINUATION_KEYS:
+            if eff.get(k) is None and saved.get(k) is not None:
+                eff[k] = saved[k]
+        # Backward-compat alias between `working_spine_consolidated` and `opening_spine_locked`
+        if eff.get("working_spine_consolidated") is None and saved.get("opening_spine_locked") is not None:
+            eff["working_spine_consolidated"] = bool(saved["opening_spine_locked"])
+        if eff.get("opening_spine_locked") is None and eff.get("working_spine_consolidated") is not None:
+            eff["opening_spine_locked"] = bool(eff["working_spine_consolidated"])
+        # Delta time / Carbon extensions on thin resume calls (`U27.2`)
+        add_min = float(eff.get("add_minutes") or 0.0)
+        if add_min > 0.0:
+            base_dl = float(eff.get("session_deadline_epoch") or time.time())
+            eff["session_deadline_epoch"] = max(base_dl, time.time()) + add_min * 60.0
+            base_total = float(eff.get("total_session_minutes") or eff.get("duration_minutes") or 240.0)
+            eff["total_session_minutes"] = base_total + add_min
+            eff["duration_minutes"] = base_total + add_min
+        add_cb = int(eff.get("add_carbon_budget") or 0)
+        if add_cb > 0:
+            eff["carbon_budget_remaining"] = max(0, int(eff.get("carbon_budget_remaining") or 0)) + add_cb
+    # Override U32 normalization: 1-cycle thin-pointer slicing is default unless explicitly opted out
+    raw_cps = eff.get("cycles_per_slice")
+    explicit_multi = (
+        (raw_cps is not None and int(raw_cps) > 1)
+        or (eff.get("single_cycle") is False)
+        or (eff.get("stop_after_one_cycle") is False)
+    )
+    if explicit_multi:
+        eff["stop_after_one_cycle"] = False
+        eff["cycles_per_slice"] = (
+            max(2, int(raw_cps))
+            if (raw_cps is not None and int(raw_cps) > 1)
+            else 999
+        )
+    else:
+        eff["stop_after_one_cycle"] = True
+        eff["cycles_per_slice"] = 1
+    return eff, is_cont
 
 
 def save_session_state(state_dict: dict) -> None:
     try:
         payload = {"saved_at": time.time(), **state_dict}
+        session_state_path.parent.mkdir(parents=True, exist_ok=True)
         session_state_path.write_text(
             json.dumps(payload, indent=2), encoding="utf-8"
         )
@@ -240,154 +476,330 @@ def detect_existing_max_carbon_seq() -> int:
     return max_k
 
 
-detected_max_cycle = detect_existing_max_cycle()
-requested_cycle_offset = max(0, int(eff_args.get("cycle_offset") or 0))
-cycle_offset = max(requested_cycle_offset, detected_max_cycle)
+def _init_runtime_context(raw_args: Optional[Dict[str, Any]] = None) -> None:
+    """Resolve all track paths, hydrate `.session_state.json`, and configure timing/settings cleanly."""
+    global raw_track, track, track_label, track_root, track_charter_path
+    global state_path, results_path, brief_path, backlog_path, concept_guide_path
+    global notes_dir, briefs_dir, checks_dir, audit_ledger_path, referee_audit_path
+    global companion_parking_path, workflow_log_path, session_state_path, lock_path
+    global git_diff_scope, commit_prefix, repo_root_resolved, repo_root_posix
+    global allow_init, cwd_guard_failed, track_required_list
+    global eff_args, saved_state, is_continuation, start_time, session_id
+    global detected_max_cycle, cycle_offset, session_start_cycle_offset
+    global detected_max_carbon, carbon_seq, duration_minutes, total_session_minutes
+    global mode, strategy, direction, active_direction_in, active_mode_in
+    global start_context, meta_interval_minutes, meta_interval_cycles
+    global carbon_budget_remaining, already_escalated_nodes, already_escalated_lower
+    global adaptive_tournament_cycles, adaptive_burst_active, active_strategy
+    global cycles_since_meta, regular_cycles_this_session, verified_passes_this_session
+    global attempted_passes_this_session, notes_since_last_unify, force_inprocess_unify_next
+    global working_spine_consolidated, opening_spine_locked
+    global incoming_carbon_draft_path, incoming_carbon_draft_meta
+    global next_cycle_focal_tension_in, last_macro_direction_in, prior_search_ledger
+    global stop_after_one_cycle, cycles_per_slice, synthesize_only, fast_wrap_up
+    global standalone_critique, request_carbon_next, requested_carbon_brief
+    global max_session_cycles, session_deadline_epoch, last_meta_epoch
+    global wrapup_reserve_min, min_cycle_margin_min, prior_recent_cycles
+    global prior_meta_history, prior_requested_pdfs, pass_durations_min_in
+    global queued_ladder_steps_in, foundational_ladder_in, active_conjecture_in
+    global last_prior_art_audited_cycle_in, pending_prior_art_notes_in
+    global last_campaign_referee_cycle_in, method_prior_idx_in
+    global today, session_stamp, start_sha, primary_foundation, low_quota_policy
 
-if eff_args.get("session_start_cycle_offset") is None:
-    session_start_cycle_offset = cycle_offset
-else:
-    session_start_cycle_offset = min(
-        cycle_offset, max(0, int(eff_args["session_start_cycle_offset"]))
-    )
+    in_args = dict(raw_args if raw_args is not None else args)
+    repo_root_resolved = Path.cwd().resolve()
+    repo_root_posix = str(repo_root_resolved).replace("\\", "/")
 
-detected_max_carbon = detect_existing_max_carbon_seq()
-carbon_seq = max(detected_max_carbon, int(eff_args.get("carbon_seq") or 0))
+    raw_track = str(in_args.get("track", "")).strip().lower()
+    track_required_list = check_track_required(raw_track, repo_root_resolved)
+    track = re.sub(r"[^a-z0-9_-]+", "-", raw_track).strip("-_")
+    if track in ("default", "root", "main"):
+        track = ""
 
-
-# ---------------------------------------------------------------------------
-# Parse remaining session inputs & timing
-# ---------------------------------------------------------------------------
-VALID_MODES = ("balanced", "explore", "deepen", "unify")
-duration_minutes = max(10.0, float(eff_args.get("duration_minutes") or 240.0))
-total_session_minutes = max(
-    duration_minutes,
-    float(eff_args.get("total_session_minutes") or duration_minutes),
-)
-mode = str(eff_args.get("mode") or "balanced").strip().lower()
-if mode not in VALID_MODES:
-    mode = "balanced"
-
-strategy = str(eff_args.get("strategy") or "tournament").strip().lower()
-if strategy not in ("tournament", "standard", "adaptive"):
-    strategy = "tournament"
-
-GENERIC_DIRECTIONS = {
-    "pick the highest-leverage open frontier in research_state.md / idea_backlog.md",
-    "auto-pick highest-leverage open frontier",
-    "auto-pick the highest-leverage open frontier in research_state.md / idea_backlog.md",
-}
-direction = str(
-    eff_args.get("direction")
-    or "Pick the highest-leverage open frontier in RESEARCH_STATE.md / IDEA_BACKLOG.md"
-).strip()
-active_direction_in = str(eff_args.get("active_direction") or "").strip() or direction
-active_mode_in = str(eff_args.get("active_mode") or "").strip().lower()
-if active_mode_in not in VALID_MODES:
-    active_mode_in = mode
-
-start_context = str(eff_args.get("start_context") or "").strip()[:2000]
-meta_interval_minutes = max(
-    60.0, float(eff_args.get("meta_interval_minutes") or 180.0)
-)
-meta_interval_cycles = max(2, int(eff_args.get("meta_interval_cycles") or 3))
-carbon_budget_remaining = max(0, int(eff_args.get("carbon_budget_remaining") or 0))
-already_escalated_nodes = [
-    str(x).strip()
-    for x in (eff_args.get("already_escalated_nodes") or [])
-    if str(x).strip()
-]
-already_escalated_lower = {x.lower() for x in already_escalated_nodes}
-
-raw_atc = eff_args.get("adaptive_tournament_cycles")
-adaptive_tournament_cycles = (
-    max(0, int(raw_atc))
-    if raw_atc is not None
-    else (3 if session_start_cycle_offset == 0 else 2)
-)
-adaptive_burst_active = bool(eff_args.get("adaptive_burst_active", False))
-active_strategy_in = str(eff_args.get("active_strategy") or "").strip().lower()
-if strategy == "adaptive":
-    default_init_strat = "tournament" if adaptive_tournament_cycles > 0 else "standard"
-    active_strategy = (
-        active_strategy_in
-        if active_strategy_in in ("tournament", "standard")
-        else default_init_strat
-    )
-else:
-    active_strategy = strategy
-
-cycles_since_meta = max(0, int(eff_args.get("cycles_since_meta") or 0))
-raw_regular_in = eff_args.get("regular_cycles_this_session")
-regular_cycles_this_session = max(
-    max(0, cycle_offset - session_start_cycle_offset),
-    int(raw_regular_in) if raw_regular_in is not None else 0,
-)
-verified_passes_this_session = max(
-    regular_cycles_this_session,
-    int(eff_args.get("verified_passes_this_session") or 0),
-)
-notes_since_last_unify = max(0, int(eff_args.get("notes_since_last_unify") or 0))
-force_inprocess_unify_next = bool(eff_args.get("force_inprocess_unify_next", False))
-opening_spine_locked = bool(eff_args.get("opening_spine_locked", False))
-incoming_carbon_draft_path = (
-    str(eff_args.get("carbon_draft_path") or "").strip().replace("\\", "/")
-)
-incoming_carbon_draft_meta = (
-    eff_args.get("carbon_draft_meta")
-    if isinstance(eff_args.get("carbon_draft_meta"), dict)
-    else {}
-)
-saved_last_macro_dir = str(eff_args.get("last_macro_direction") or "").strip()
-raw_next_focal_in = str(eff_args.get("next_cycle_focal_tension") or "").strip()
-if saved_last_macro_dir and saved_last_macro_dir != active_direction_in:
-    next_cycle_focal_tension_in = ""
-else:
-    next_cycle_focal_tension_in = raw_next_focal_in
-last_macro_direction_in = active_direction_in
-prior_search_ledger = [
-    str(x).strip()
-    for x in (eff_args.get("session_search_ledger") or [])
-    if str(x).strip()
-]
-
-stop_after_one_cycle = bool(eff_args.get("stop_after_one_cycle", True))
-synthesize_only = bool(eff_args.get("synthesize_only", False))
-
-default_session_cap = max(1, min(48, int(total_session_minutes / 20) + 2))
-if eff_args.get("max_session_cycles") is not None:
-    max_session_cycles = max(1, int(eff_args["max_session_cycles"]))
-elif eff_args.get("max_total_cycles") is not None or eff_args.get("max_cycles") is not None:
-    raw_cap = max(
-        1,
-        int(
-            eff_args.get("max_total_cycles")
-            if eff_args.get("max_total_cycles") is not None
-            else eff_args.get("max_cycles")
-        ),
-    )
-    if raw_cap <= session_start_cycle_offset:
-        max_session_cycles = raw_cap
+    if track:
+        track_label = track
+        track_root = f"auto_notes/tracks/{track}"
+        track_charter_path = f"{track_root}/TRACK_CHARTER.md"
+        state_path = f"{track_root}/RESEARCH_STATE.md"
+        results_path = f"{track_root}/RESULTS.tsv"
+        brief_path = f"{track_root}/SESSION_BRIEF.md"
+        backlog_path = f"{track_root}/IDEA_BACKLOG.md"
+        concept_guide_path = f"{track_root}/CONCEPT_GUIDE.md"
+        notes_dir = f"{track_root}/notes"
+        briefs_dir = f"{track_root}/briefs"
+        git_diff_scope = f" -- {track_root}"
+        commit_prefix = f"research({track}/cycle-{{cycle}})"
     else:
-        max_session_cycles = max(1, raw_cap - session_start_cycle_offset)
-else:
-    max_session_cycles = default_session_cap
+        track_label = "root"
+        track_root = "."
+        track_charter_path = ""
+        state_path = "RESEARCH_STATE.md"
+        results_path = "RESULTS.tsv"
+        brief_path = "SESSION_BRIEF.md"
+        backlog_path = "IDEA_BACKLOG.md"
+        concept_guide_path = "CONCEPT_GUIDE.md"
+        notes_dir = "auto_notes"
+        briefs_dir = "auto_notes/briefs"
+        git_diff_scope = (
+            " -- . ':(exclude)auto_notes/tracks'"
+            if Path("auto_notes/tracks").exists()
+            else ""
+        )
+        commit_prefix = "research(cycle-{cycle})"
 
-session_deadline_epoch = float(
-    eff_args.get("session_deadline_epoch") or (start_time + duration_minutes * 60.0)
-)
-last_meta_epoch = float(eff_args.get("last_meta_epoch") or start_time)
-wrapup_reserve_min = min(20.0, max(5.0, total_session_minutes * 0.12))
-min_cycle_margin_min = wrapup_reserve_min + (
-    5.0 if total_session_minutes < 45.0 else 12.0
-)
+    checks_dir = f"{notes_dir}/checks"
+    meta_artifact_base = track_root if track else notes_dir
+    audit_ledger_path = f"{meta_artifact_base}/AUDIT_LEDGER.tsv"
+    referee_audit_path = f"{meta_artifact_base}/REFEREE_AUDIT.md"
+    companion_parking_path = f"{meta_artifact_base}/COMPANION_PARKING.md"
+    workflow_log_path = Path(notes_dir) / ".workflow_last_cycle.log"
+    session_state_path = Path(notes_dir) / ".session_state.json"
+    lock_path = Path(notes_dir) / ".running.lock"
 
-prior_recent_cycles = list(eff_args.get("recent_cycles") or [])
-prior_meta_history = list(eff_args.get("meta_history") or [])
-prior_requested_pdfs = list(eff_args.get("requested_pdfs") or [])
+    allow_init = bool(in_args.get("allow_init", False))
+    looks_like_project_repo = any(
+        (repo_root_resolved / marker).exists()
+        for marker in (".git", "PROJECT_CHARTER.md", "auto_notes", "references", "RESEARCH_STATE.md")
+    )
+    cwd_guard_failed = not (looks_like_project_repo or allow_init)
+    if not cwd_guard_failed and track_required_list is None:
+        Path(notes_dir).mkdir(parents=True, exist_ok=True)
+        Path(briefs_dir).mkdir(parents=True, exist_ok=True)
+        Path(checks_dir).mkdir(parents=True, exist_ok=True)
+        Path("references").mkdir(parents=True, exist_ok=True)
 
-today = datetime.now().strftime("%Y-%m-%d")
-session_stamp = datetime.now().strftime("%Y-%m-%d_%H%M")
+    saved_state = {}
+    if session_state_path.is_file() and not bool(in_args.get("fresh_session", False)):
+        try:
+            cand = json.loads(session_state_path.read_text(encoding="utf-8"))
+            if isinstance(cand, dict) and (time.time() - float(cand.get("saved_at", 0.0))) < 64800.0:
+                saved_state = cand
+        except Exception:
+            saved_state = {}
+
+    eff_args, is_continuation = hydrate_session_args(in_args, saved_state)
+    start_time = time.time()
+    session_id = (
+        str(eff_args.get("session_id") or "").strip()
+        or f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_{os.getpid()}"
+    )
+
+    detected_max_cycle = detect_existing_max_cycle()
+    requested_cycle_offset = max(0, int(eff_args.get("cycle_offset") or 0))
+    cycle_offset = max(requested_cycle_offset, detected_max_cycle)
+    if eff_args.get("session_start_cycle_offset") is None:
+        session_start_cycle_offset = cycle_offset
+    else:
+        session_start_cycle_offset = min(
+            cycle_offset, max(0, int(eff_args["session_start_cycle_offset"]))
+        )
+
+    detected_max_carbon = detect_existing_max_carbon_seq()
+    carbon_seq = max(detected_max_carbon, int(eff_args.get("carbon_seq") or 0))
+
+    duration_minutes = max(10.0, float(eff_args.get("duration_minutes") or 240.0))
+    total_session_minutes = max(
+        duration_minutes,
+        float(eff_args.get("total_session_minutes") or duration_minutes),
+    )
+    mode = str(eff_args.get("mode") or "balanced").strip().lower()
+    if mode not in VALID_MODES:
+        mode = "balanced"
+
+    strategy = str(eff_args.get("strategy") or "tournament").strip().lower()
+    if strategy not in ("tournament", "standard", "adaptive"):
+        strategy = "tournament"
+
+    direction = str(
+        eff_args.get("direction")
+        or "Pick the highest-leverage open frontier in RESEARCH_STATE.md / IDEA_BACKLOG.md"
+    ).strip()
+    raw_active_dir = str(eff_args.get("active_direction") or "").strip() or direction
+    queued_ladder_steps_in = [
+        str(x).strip()
+        for x in (eff_args.get("queued_ladder_steps") or [])
+        if str(x).strip()
+    ]
+    atomic_dir, extra_queued = enforce_active_direction_atomicity(raw_active_dir, max_words=120)
+    active_direction_in = atomic_dir or raw_active_dir
+    if extra_queued:
+        existing_q_low = {q.lower() for q in queued_ladder_steps_in}
+        for q_step in extra_queued:
+            if q_step.lower() not in existing_q_low:
+                queued_ladder_steps_in.append(q_step)
+                existing_q_low.add(q_step.lower())
+
+    active_mode_in = str(eff_args.get("active_mode") or "").strip().lower()
+    if active_mode_in not in VALID_MODES:
+        active_mode_in = mode
+
+    start_context = str(eff_args.get("start_context") or "").strip()[:2000]
+    meta_interval_minutes = max(60.0, float(eff_args.get("meta_interval_minutes") or 180.0))
+    meta_interval_cycles = max(2, int(eff_args.get("meta_interval_cycles") or 3))
+    carbon_budget_remaining = max(0, int(eff_args.get("carbon_budget_remaining") or 0))
+    already_escalated_nodes = [
+        str(x).strip()
+        for x in (eff_args.get("already_escalated_nodes") or [])
+        if str(x).strip()
+    ]
+    already_escalated_lower = {x.lower() for x in already_escalated_nodes}
+
+    raw_atc = eff_args.get("adaptive_tournament_cycles")
+    adaptive_tournament_cycles = (
+        max(0, int(raw_atc))
+        if raw_atc is not None
+        else (3 if session_start_cycle_offset == 0 else 2)
+    )
+    adaptive_burst_active = bool(eff_args.get("adaptive_burst_active", False))
+    active_strategy_in = str(eff_args.get("active_strategy") or "").strip().lower()
+    if strategy == "adaptive":
+        default_init_strat = "tournament" if adaptive_tournament_cycles > 0 else "standard"
+        active_strategy = (
+            active_strategy_in
+            if active_strategy_in in ("tournament", "standard")
+            else default_init_strat
+        )
+    else:
+        active_strategy = strategy
+
+    cycles_since_meta = max(0, int(eff_args.get("cycles_since_meta") or 0))
+    raw_regular_in = eff_args.get("regular_cycles_this_session")
+    regular_cycles_this_session = max(
+        0,
+        int(raw_regular_in) if raw_regular_in is not None else max(0, cycle_offset - session_start_cycle_offset),
+    )
+    verified_passes_this_session = max(
+        0,
+        int(eff_args.get("verified_passes_this_session") or 0),
+    )
+    attempted_passes_this_session = max(
+        verified_passes_this_session,
+        int(eff_args.get("attempted_passes_this_session") or verified_passes_this_session),
+    )
+    notes_since_last_unify = max(0, int(eff_args.get("notes_since_last_unify") or 0))
+    force_inprocess_unify_next = bool(eff_args.get("force_inprocess_unify_next", False))
+    working_spine_consolidated = bool(
+        eff_args.get(
+            "working_spine_consolidated",
+            eff_args.get("opening_spine_locked", False),
+        )
+    )
+    opening_spine_locked = working_spine_consolidated
+    incoming_carbon_draft_path = (
+        str(eff_args.get("carbon_draft_path") or "").strip().replace("\\", "/")
+    )
+    incoming_carbon_draft_meta = (
+        eff_args.get("carbon_draft_meta")
+        if isinstance(eff_args.get("carbon_draft_meta"), dict)
+        else {}
+    )
+
+    # Preserve `next_cycle_focal_tension` unless caller explicitly passed a NEW `active_direction` steer (`L343`)
+    explicit_dir_passed = bool(str(in_args.get("active_direction") or "").strip())
+    saved_last_macro_dir = str(eff_args.get("last_macro_direction") or "").strip()
+    raw_next_focal_in = str(eff_args.get("next_cycle_focal_tension") or "").strip()
+    if explicit_dir_passed and saved_last_macro_dir and saved_last_macro_dir != active_direction_in:
+        next_cycle_focal_tension_in = ""
+    else:
+        next_cycle_focal_tension_in = raw_next_focal_in
+    last_macro_direction_in = active_direction_in
+
+    prior_search_ledger = [
+        str(x).strip()
+        for x in (eff_args.get("session_search_ledger") or [])
+        if str(x).strip()
+    ]
+
+    # Override on U32: keep 1-cycle thin-pointer slicing as DEFAULT (`cycles_per_slice=1`, `stop_after_one_cycle=True`),
+    # supporting multi-cycle in-process slices only as explicit opt-in (`cycles_per_slice > 1` or `single_cycle=False` / `stop_after_one_cycle=False`)
+    raw_cps = eff_args.get("cycles_per_slice")
+    if raw_cps is not None:
+        cycles_per_slice = max(1, int(raw_cps))
+        stop_after_one_cycle = cycles_per_slice == 1
+    elif "single_cycle" in eff_args and eff_args["single_cycle"] is not None:
+        stop_after_one_cycle = bool(eff_args["single_cycle"])
+        cycles_per_slice = 1 if stop_after_one_cycle else 999
+    else:
+        stop_after_one_cycle = bool(eff_args.get("stop_after_one_cycle", True))
+        cycles_per_slice = 1 if stop_after_one_cycle else 999
+
+    synthesize_only = bool(eff_args.get("synthesize_only", False))
+    fast_wrap_up = bool(eff_args.get("fast_wrap_up", False))
+    if fast_wrap_up:
+        synthesize_only = True
+    standalone_critique = bool(eff_args.get("standalone_critique", False))
+    raw_rcn = in_args.get("request_carbon_next")
+    if raw_rcn is True:
+        request_carbon_next = "proof_crux"
+    else:
+        request_carbon_next = str(raw_rcn or "none").strip().lower()
+        if request_carbon_next == "true":
+            request_carbon_next = "proof_crux"
+        elif request_carbon_next not in ("none", "proof_crux", "concept_unify"):
+            request_carbon_next = "none"
+    requested_carbon_brief = str(in_args.get("carbon_brief") or "").strip()
+
+    default_session_cap = max(1, min(48, int(total_session_minutes / 20) + 2))
+    if eff_args.get("max_session_cycles") is not None:
+        max_session_cycles = max(1, int(eff_args["max_session_cycles"]))
+    elif eff_args.get("max_total_cycles") is not None or eff_args.get("max_cycles") is not None:
+        requested_cap = max(
+            1,
+            int(
+                eff_args.get("max_total_cycles")
+                if eff_args.get("max_total_cycles") is not None
+                else eff_args.get("max_cycles")
+            ),
+        )
+        if requested_cap <= session_start_cycle_offset:
+            max_session_cycles = requested_cap
+        else:
+            max_session_cycles = max(1, requested_cap - session_start_cycle_offset)
+    else:
+        max_session_cycles = default_session_cap
+
+    session_deadline_epoch = float(
+        eff_args.get("session_deadline_epoch") or (start_time + duration_minutes * 60.0)
+    )
+    last_meta_epoch = float(eff_args.get("last_meta_epoch") or start_time)
+
+    prior_recent_cycles = list(eff_args.get("recent_cycles") or [])
+    prior_meta_history = list(eff_args.get("meta_history") or [])
+    prior_requested_pdfs = list(eff_args.get("requested_pdfs") or [])
+    pass_durations_min_in = [
+        float(x) for x in (eff_args.get("pass_durations_min") or [])
+        if isinstance(x, (int, float))
+    ]
+    foundational_ladder_in = list(eff_args.get("foundational_ladder") or [])
+    active_conjecture_in = (
+        dict(eff_args.get("active_conjecture"))
+        if isinstance(eff_args.get("active_conjecture"), dict)
+        else {}
+    )
+    last_prior_art_audited_cycle_in = max(
+        0, int(eff_args.get("last_prior_art_audited_cycle") or 0)
+    )
+    pending_prior_art_notes_in = [
+        str(x).strip()
+        for x in (eff_args.get("pending_prior_art_notes") or [])
+        if str(x).strip()
+    ]
+    last_campaign_referee_cycle_in = max(
+        0, int(eff_args.get("last_campaign_referee_cycle") or 0)
+    )
+    method_prior_idx_in = max(0, int(eff_args.get("method_prior_idx") or 0))
+
+    unaudited_now = max(0, verified_passes_this_session - max(0, last_prior_art_audited_cycle_in - session_start_cycle_offset))
+    wrapup_reserve_min = 11.0 if unaudited_now >= 2 else 5.0
+    min_cycle_margin_min = compute_dynamic_margin(
+        pass_durations_min_in, active_strategy, total_session_minutes, unaudited_now
+    )
+
+    today = datetime.now().strftime("%Y-%m-%d")
+    session_stamp = datetime.now().strftime("%Y-%m-%d_%H%M")
+    start_sha = str(eff_args.get("session_start_sha") or "").strip() or get_git_head()
+    primary_foundation = resolve_primary_foundation()
+    low_quota_policy = resolve_low_quota_policy()
 
 
 # ---------------------------------------------------------------------------
@@ -444,7 +856,7 @@ def get_git_head() -> str:
     return "untracked"
 
 
-start_sha = str(eff_args.get("session_start_sha") or "").strip() or get_git_head()
+# `start_sha` initialized inside `_init_runtime_context()`
 
 
 def get_git_diff_stat(base_sha: str) -> str:
@@ -477,6 +889,7 @@ def is_path_allowed_for_track(
     references_only: bool = False,
     allow_state_with_references: bool = False,
 ) -> bool:
+    """Explicit MP track-artifact git staging allowlist (`W4-21c`)."""
     p = rel_posix.strip().replace("\\", "/").lstrip("./")
     if not p or p.startswith("../") or "/../" in p:
         return False
@@ -485,12 +898,15 @@ def is_path_allowed_for_track(
     low = p.lower()
     if (
         name.startswith("_draft_")
-        or name in (".running.lock", ".session_state.json")
+        or name in (".running.lock", ".session_state.json", ".workflow_last_cycle.log")
         or name.startswith("_tmp_")
         or name.startswith("tmp_")
+        or name.startswith(".carbon_brief_")
     ):
         return False
     if "__pycache__" in parts:
+        return False
+    if low.startswith("references/arxiv_tex/"):
         return False
     if low.endswith(".synctex.gz") or low.endswith(".run.xml"):
         return False
@@ -516,19 +932,54 @@ def is_path_allowed_for_track(
     elif p == "PROJECT_CHARTER.md":
         allowed = True
     elif track:
-        allowed = p.startswith(f"{track_root}/")
-    elif p in {
-        "RESEARCH_STATE.md",
-        "RESULTS.tsv",
-        "SESSION_BRIEF.md",
-        "IDEA_BACKLOG.md",
-        "CONCEPT_GUIDE.md",
-    }:
-        allowed = True
-    elif p.startswith("auto_notes/tracks/"):
-        allowed = False
-    elif p.startswith("auto_notes/"):
-        allowed = True
+        # Strict allowlist for named track artifacts
+        track_top_allowed = {
+            f"{track_root}/TRACK_CHARTER.md",
+            f"{track_root}/RESEARCH_STATE.md",
+            f"{track_root}/RESULTS.tsv",
+            f"{track_root}/AUDIT_LEDGER.tsv",
+            f"{track_root}/REFEREE_AUDIT.md",
+            f"{track_root}/COMPANION_PARKING.md",
+            f"{track_root}/SESSION_BRIEF.md",
+            f"{track_root}/IDEA_BACKLOG.md",
+            f"{track_root}/CONCEPT_GUIDE.md",
+        }
+        notes_prefix = f"{notes_dir}/"
+        briefs_prefix = f"{briefs_dir}/"
+        checks_prefix = f"{checks_dir}/"
+        legacy_checks_prefix = f"{track_root}/checks/"
+        if p in track_top_allowed:
+            allowed = True
+        elif (
+            (p.startswith(checks_prefix) and "/" not in p[len(checks_prefix) :])
+            or (p.startswith(legacy_checks_prefix) and "/" not in p[len(legacy_checks_prefix) :])
+        ):
+            allowed = name == "testbed.py" or (name.startswith("verify_") and ext == ".py")
+        elif p.startswith(briefs_prefix) and "/" not in p[len(briefs_prefix) :] and ext == ".md":
+            allowed = True
+        elif p.startswith(notes_prefix) and "/" not in p[len(notes_prefix) :]:
+            allowed = ext == ".md" or name == "AUDIT_LEDGER.tsv"
+    else:
+        root_top_allowed = {
+            "RESEARCH_STATE.md",
+            "RESULTS.tsv",
+            "AUDIT_LEDGER.tsv",
+            "REFEREE_AUDIT.md",
+            "COMPANION_PARKING.md",
+            "SESSION_BRIEF.md",
+            "IDEA_BACKLOG.md",
+            "CONCEPT_GUIDE.md",
+        }
+        if p in root_top_allowed:
+            allowed = True
+        elif p.startswith("auto_notes/tracks/"):
+            allowed = False
+        elif p.startswith("auto_notes/checks/") and "/" not in p[len("auto_notes/checks/") :]:
+            allowed = name == "testbed.py" or (name.startswith("verify_") and ext == ".py")
+        elif p.startswith("auto_notes/briefs/") and "/" not in p[len("auto_notes/briefs/") :] and ext == ".md":
+            allowed = True
+        elif p.startswith("auto_notes/") and "/" not in p[len("auto_notes/") :]:
+            allowed = ext == ".md" or name == "AUDIT_LEDGER.tsv"
     if not allowed:
         return False
     try:
@@ -606,9 +1057,10 @@ def _resolve_repo_target(
 
     clean_rel = norm.lstrip("/")
     if clean_rel:
+        expects_dir = raw_path_part.strip().endswith("/")
         for base in (md_dir.parent, md_dir.parent.parent, repo_root):
             alt = base / clean_rel
-            if alt.exists():
+            if (alt.is_dir() if expects_dir else alt.is_file()):
                 try:
                     alt_res = alt.resolve()
                     alt_res.relative_to(repo_root)
@@ -669,15 +1121,34 @@ def sanitize_portable_links_in_md(md_path: Path, repo_root: Optional[Path] = Non
     return rewrites
 
 
+def ensure_arxiv_tex_gitignored(repo_root: Optional[Path] = None) -> None:
+    """Keep persistent `references/arxiv_tex/` untracked without modifying user `.gitignore` (`W4-5.4`)."""
+    root = (repo_root or repo_root_resolved).resolve()
+    entry = "references/arxiv_tex/"
+    git_info_dir = root / ".git" / "info"
+    target = git_info_dir / "exclude" if git_info_dir.is_dir() else (root / ".gitignore")
+    try:
+        existing = target.read_text(encoding="utf-8", errors="replace") if target.is_file() else ""
+        if entry in existing.splitlines():
+            return
+        prefix = existing.rstrip() + ("\n" if existing.strip() else "")
+        with target.open("w", encoding="utf-8", newline="\n") as f:
+            f.write(prefix + entry + "\n")
+    except Exception:
+        pass
+
+
 def cleanup_tmp_checks(
     include_orphaned_drafts: bool = False,
     preserve_paths: Optional[Set[Path]] = None,
+    clean_pycache_tmp: bool = True,
 ) -> int:
     removed = 0
     preserved = {p.resolve() for p in (preserve_paths or set())}
-    cdir = Path(checks_dir)
-    if cdir.is_dir():
-        for item in list(cdir.iterdir()):
+    for scan_dir in (Path(checks_dir), Path(notes_dir)):
+        if not scan_dir.is_dir():
+            continue
+        for item in list(scan_dir.iterdir()):
             if item.name == "testbed.py":
                 continue
             if item.is_file() and (
@@ -690,11 +1161,27 @@ def cleanup_tmp_checks(
                     removed += 1
                 except Exception:
                     pass
+    if clean_pycache_tmp:
+        for pyc_dir in (Path(checks_dir) / "__pycache__", Path(notes_dir) / "__pycache__"):
+            if not pyc_dir.is_dir():
+                continue
+            for item in list(pyc_dir.iterdir()):
+                if item.is_file() and (
+                    item.name.startswith("_tmp_") or item.name.startswith("tmp_")
+                ):
+                    try:
+                        item.unlink(missing_ok=True)
+                        removed += 1
+                    except Exception:
+                        pass
     if include_orphaned_drafts:
         ndir = Path(notes_dir)
         if ndir.is_dir():
             for item in list(ndir.iterdir()):
-                if item.is_file() and item.name.startswith("_draft_"):
+                if item.is_file() and (
+                    item.name.startswith("_draft_")
+                    or item.name.startswith(".carbon_brief_")
+                ):
                     if item.resolve() in preserved:
                         continue
                     try:
@@ -901,7 +1388,7 @@ def resolve_primary_foundation() -> str:
     return "classical"
 
 
-primary_foundation = resolve_primary_foundation()
+# `primary_foundation` initialized inside `_init_runtime_context()`
 
 
 def parse_low_quota_policy_file(charter_file: Path) -> Optional[str]:
@@ -938,11 +1425,147 @@ def resolve_low_quota_policy() -> str:
     return "wrap_up"
 
 
-low_quota_policy = resolve_low_quota_policy()
+# `low_quota_policy` initialized inside `_init_runtime_context()`
+
+
+def _extract_charter_sec6_text(charter_file: Path) -> str:
+    if not charter_file.is_file():
+        return ""
+    try:
+        raw = re.sub(r"<!--[\s\S]*?-->", "", charter_file.read_text(encoding="utf-8", errors="replace"))
+    except Exception:
+        return ""
+    in_sec6 = False
+    out: List[str] = []
+    for ln in raw.splitlines():
+        s = ln.strip()
+        if s.startswith("## "):
+            in_sec6 = bool(re.match(r"^##\s+6\.", s)) or ("standing user steers" in s.lower())
+            continue
+        if in_sec6:
+            out.append(ln)
+    return "\n".join(out).strip()
+
+
+def detect_stale_spine_vs_charter() -> Tuple[bool, str]:
+    """Detect whether Charter §6 or `CONCEPT_GUIDE.md` was modified after `RESEARCH_STATE.md` (`U19.2`)."""
+    sp = Path(state_path)
+    if not sp.is_file():
+        return False, ""
+    try:
+        st_mtime = sp.stat().st_mtime
+    except Exception:
+        return False, ""
+    stale_sources: List[str] = []
+    for p_str in ([track_charter_path] if track_charter_path else []) + [
+        "PROJECT_CHARTER.md",
+        concept_guide_path,
+    ]:
+        cand = Path(p_str)
+        if not cand.is_file():
+            continue
+        try:
+            if cand.stat().st_mtime > st_mtime + 60.0:
+                if cand.name.endswith("CHARTER.md"):
+                    sec6 = _extract_charter_sec6_text(cand)
+                    if sec6 and not re.match(r"^[-*\s]*\*\(Mid-run user", sec6):
+                        stale_sources.append(p_str)
+                else:
+                    stale_sources.append(p_str)
+        except Exception:
+            pass
+    if stale_sources:
+        return True, (
+            f"Stale working spine warning: {', '.join(stale_sources)} modified after `{state_path}` — "
+            "align Cycle 1 with the latest Charter §6 directive and sync §1!"
+        )
+    return False, ""
+
+
+def extract_state_active_identifiers(state_md: str) -> Set[str]:
+    """Snapshot pre-cycle `RESEARCH_STATE.md` §1–§2 identifiers to validate genuine retirements (`W4-1`, `U25.2`)."""
+    cleaned = re.sub(r"<!--[\s\S]*?-->", "", str(state_md or ""))
+    sec12 = re.split(r"^##\s+3\.", cleaned, maxsplit=1, flags=re.MULTILINE)[0]
+    ids: Set[str] = set()
+    # Grab note filenames, cycle IDs (`C12`, `Cycle 12`, `carbon-3`), backticked/math symbols, and table first-column titles
+    for m in re.finditer(r"\b(?:cycle[-_\s]?\d+|carbon[-_\s]?\d+|c\d+)\b", sec12, flags=re.IGNORECASE):
+        ids.add(re.sub(r"[\s_-]+", "", m.group(0).lower()))
+    for m in re.finditer(r"`([^`\r\n]{2,60})`", sec12):
+        tok = re.sub(r"[^a-z0-9_]+", "", m.group(1).lower())
+        if len(tok) >= 2:
+            ids.add(tok)
+    for m in re.finditer(r"\$([^$\r\n]{1,40})\$", sec12):
+        tok = re.sub(r"[^a-z0-9]+", "", m.group(1).lower())
+        if len(tok) >= 2:
+            ids.add(tok)
+    for ln in sec12.splitlines():
+        s = ln.strip()
+        if s.startswith("|") and not re.match(r"^\|[\s:-]+\|", s):
+            cells = [c.strip() for c in s.strip("|").split("|")]
+            if cells and cells[0].lower() not in ("symbol", "node", "clause"):
+                for w in re.findall(r"[A-Za-z][A-Za-z0-9_]{2,}", cells[0]):
+                    ids.add(w.lower())
+    return ids
+
+
+def validate_retired_formulations(
+    raw_retired: Any, pre_cycle_identifiers: Optional[Set[str]] = None
+) -> Tuple[List[str], List[str]]:
+    """Separate genuine pre-existing retirements from newly proved negative/obstruction sub-claims (`W4-1`)."""
+    cleaned = clean_retired_formulations_list(raw_retired)
+    if not pre_cycle_identifiers:
+        return cleaned, []
+    genuine: List[str] = []
+    obstructions: List[str] = []
+    for item in cleaned:
+        low = item.lower()
+        # Reject items explicitly phrased as newly proved no-go/obstruction claims with no pre-cycle match
+        toks = set(re.findall(r"[a-z][a-z0-9_]{2,}", low))
+        cycle_toks = {
+            re.sub(r"[\s_-]+", "", m.group(0).lower())
+            for m in re.finditer(r"\b(?:cycle[-_\s]?\d+|carbon[-_\s]?\d+|c\d+)\b", low)
+        }
+        matched = bool((toks | cycle_toks) & pre_cycle_identifiers)
+        if matched:
+            genuine.append(item)
+        else:
+            obstructions.append(item)
+    return genuine, obstructions
+
+
+def update_unify_state_after_pass(
+    curr_notes_since_unify: int,
+    curr_spine_consolidated: bool,
+    is_unify_pass: bool,
+    rigor_verdict: str,
+    clarity_verdict: str,
+    kept_note: str,
+) -> Tuple[int, bool]:
+    """Deterministic `W4-1` / `U4.1` unification counter: resets ONLY on verified CRISP dedicated unify passes."""
+    if not str(kept_note or "").strip():
+        return curr_notes_since_unify, curr_spine_consolidated
+    if is_unify_pass and rigor_verdict == "VERIFIED" and clarity_verdict == "CRISP":
+        return 0, True
+    return curr_notes_since_unify + 1, curr_spine_consolidated
+
+
+def should_trigger_late_campaign_carbon_unify(
+    carbon_budget_rem: int,
+    verified_passes: int,
+    remaining_min: float,
+    notes_since_unify: int,
+) -> bool:
+    """Late-Campaign Carbon Unification Harvest (`U30.2`)."""
+    return (
+        carbon_budget_rem > 0
+        and verified_passes >= 4
+        and 30.0 <= remaining_min <= 95.0
+        and notes_since_unify >= 2
+    )
 
 
 def detect_unsettled_foundations(curr_dir: str) -> bool:
-    """Detect whether direction, RESEARCH_STATE.md §1, or pre-spine Charter flags unsettled competing foundations."""
+    """Detect whether direction, Charter §6 `[SUPERSEDES]`, or `RESEARCH_STATE.md` §1 flags unsettled foundations (`U4.2`)."""
     dir_str = str(curr_dir or "")
     if "manuscript audit" in dir_str.lower():
         return False
@@ -953,21 +1576,37 @@ def detect_unsettled_foundations(curr_dir: str) -> bool:
         r"settle\s+foundations?\s+first|"
         r"split\s+formalisms|"
         r"competing\s+formalisms|"
-        r"parallel\s+formalisms",
+        r"parallel\s+formalisms|"
+        r"reopen(?:ed)?\s+(?:working\s+)?spine",
         flags=re.IGNORECASE,
     )
     if UNSETTLED_RE.search(dir_str):
         return True
+    # Check Charter §6 for `UNSETTLED_RE` or a newer `[YYYY-MM-DD — SUPERSEDES]` directive BEFORE short-circuiting on §1!
     sp = Path(state_path)
+    state_mtime = sp.stat().st_mtime if sp.is_file() else 0.0
+    for c_file in ([Path(track_charter_path)] if track_charter_path else []) + [Path("PROJECT_CHARTER.md")]:
+        if not c_file.is_file():
+            continue
+        sec6_txt = _extract_charter_sec6_text(c_file)
+        if not sec6_txt:
+            continue
+        if UNSETTLED_RE.search(sec6_txt):
+            return True
+        if re.search(r"\[(?:\d{4}-\d{2}-\d{2}\s*[—–-]\s*)?SUPERSEDES\b", sec6_txt, flags=re.IGNORECASE):
+            if not sp.is_file() or c_file.stat().st_mtime > state_mtime:
+                return True
     if sp.is_file():
         try:
             raw_s = re.sub(r"<!--[\s\S]*?-->", "", sp.read_text(encoding="utf-8", errors="replace"))
             sec1 = re.split(r"^##\s+2\.", raw_s, maxsplit=1, flags=re.MULTILINE)[0]
+            if "[REOPENED BY CAMPAIGN REFEREE" in sec1.upper():
+                return True
             aux_cnt = len(re.findall(r"\[CYCLE-AUXILIARY", sec1, flags=re.IGNORECASE))
             if aux_cnt >= 2:
                 return True
             m_spine = re.search(
-                r"^###\s+Canonical\s+Paper\s+Definition\s+Spine\b[^\r\n]*\r?\n([\s\S]*?)(?=^#{2,3}\s+|^\|[\s:-]*\||\Z)",
+                r"^###\s+(?:Active\s+Working\s+Spine|Canonical\s+Paper\s+Definition\s+Spine)\b[^\r\n]*\r?\n([\s\S]*?)(?=^#{2,3}\s+|^\|[^\r\n]*\||\Z)",
                 sec1,
                 flags=re.IGNORECASE | re.MULTILINE,
             )
@@ -1005,7 +1644,7 @@ def detect_unsettled_foundations(curr_dir: str) -> bool:
 
 
 def detect_unvetted_tex_in_charter() -> List[str]:
-    """Return unvetted working `.tex` paths listed in Charter §3 (excluding `references/` and `[HUMAN-VETTED]`)."""
+    """Return unvetted working `.tex` paths listed in Charter §3 (including `references/*.tex`, excluding `references/arxiv_tex/` and `[HUMAN-VETTED]`, `U7.2`)."""
     found: List[str] = []
     seen: Set[str] = set()
     for c_file in ([Path(track_charter_path)] if track_charter_path else []) + [Path("PROJECT_CHARTER.md")]:
@@ -1023,25 +1662,44 @@ def detect_unvetted_tex_in_charter() -> List[str]:
                 continue
             if not in_sec3 or "human-vetted" in s.lower():
                 continue
-            for m in re.finditer(r"`?([A-Za-z0-9_./-]+\.tex)`?", s):
-                cand = re.sub(r"^(?:\.\./)+", "", m.group(1).strip()).lstrip("./")
-                if not cand or cand.startswith("<") or "references/" in cand.lower():
+            raw_cands: List[str] = []
+            # 1. Extract explicit Markdown link targets `[label](target.tex)` (supporting `%20` URL encoding)
+            for ml in re.finditer(r"\[[^\]]*\]\(([^()\r\n]+\.tex(?:#[^()\r\n]*)?)\)", s, flags=re.IGNORECASE):
+                t_raw = urllib.parse.unquote(ml.group(1).split("#", 1)[0].strip()).strip("<>\"'")
+                if t_raw:
+                    raw_cands.append(t_raw)
+            # 2. Strip Markdown `[label](...)` links before scanning plain/backticked `.tex` paths so `[foo.tex](dir/foo.tex)` never adds bogus root `foo.tex`
+            s_no_md = re.sub(r"\[[^\]]*\]\([^()\r\n]*\)", " ", s)
+            for m in re.finditer(r"`?([A-Za-z0-9_./%' -]+\.tex)`?", s_no_md, flags=re.IGNORECASE):
+                t_raw = urllib.parse.unquote(m.group(1).strip())
+                if t_raw:
+                    raw_cands.append(t_raw)
+            for raw_t in raw_cands:
+                norm_t = raw_t.replace("\\", "/")
+                if not norm_t or norm_t.startswith("<"):
+                    continue
+                cand = ""
+                try:
+                    res_p = (c_file.parent / norm_t).resolve()
+                    cand = str(res_p.relative_to(repo_root_resolved)).replace("\\", "/")
+                except Exception:
+                    cand = re.sub(r"^(?:\.\./)+", "", norm_t).lstrip("./")
+                if not cand or cand.startswith("<") or "references/arxiv_tex/" in cand.lower():
                     continue
                 if cand.lower() not in seen:
                     seen.add(cand.lower())
                     found.append(cand)
-    return found[:3]
+    return found[:4]
 
 
 def has_open_charter_frontiers() -> bool:
-    """Return True while RESEARCH_STATE.md §3 / [HUMAN] IDEA_BACKLOG.md / uninitialized Charter §1 still has open frontiers."""
+    """Honor `[CLOSED]`/`[RESOLVED]`/`[DONE]`/`- [x]` markers in `RESEARCH_STATE.md` §3; fall back to Charter ONLY if `RESEARCH_STATE.md` does not exist (`W4-19a`)."""
     sp = Path(state_path)
     if sp.is_file():
         try:
             raw_s = re.sub(r"<!--[\s\S]*?-->", "", sp.read_text(encoding="utf-8", errors="replace"))
             in_open = False
             saw_open_sec = False
-            saw_closed_marker = False
             for ln in raw_s.splitlines():
                 s = ln.strip()
                 if s.startswith("## "):
@@ -1051,22 +1709,26 @@ def has_open_charter_frontiers() -> bool:
                     continue
                 if not in_open or not s or s.startswith(">"):
                     continue
+                if re.match(r"^[-*]\s*\[[xX]\]\s*", s):
+                    continue
                 is_bullet = bool(re.match(r"^(?:[-*]|\d+\.)\s+", s))
                 body = re.sub(r"^(?:[-*]|\d+\.)\s+", "", s).strip()
                 if not body or body.startswith("<"):
                     continue
+                if re.search(r"\[(?:CLOSED|RESOLVED|DONE)\b", body, flags=re.IGNORECASE):
+                    continue
                 norm_low = re.sub(r"^[\*_`\[\(\s]+", "", body).strip().lower()
                 if not norm_low or norm_low in ("...", "…"):
                     continue
-                if norm_low.startswith(("none", "all closed", "closed")):
-                    saw_closed_marker = True
+                if norm_low.startswith(("none", "all closed", "closed", "resolved")):
                     continue
                 if is_bullet:
                     return True
-            if saw_open_sec and saw_closed_marker:
+            if saw_open_sec:
                 return any(is_h for is_h, _ in _parse_open_backlog_entries())
         except Exception:
             pass
+        return False
     for c_file in ([Path(track_charter_path)] if track_charter_path else []) + [Path("PROJECT_CHARTER.md")]:
         if c_file.is_file():
             try:
@@ -1328,9 +1990,261 @@ def promote_cited_tmp_checks(note_rel: str, cycle_id_val: Union[int, str]) -> in
     return promoted
 
 
+def parse_charter_max_note_bytes() -> int:
+    """Parse optional Charter §6 `<= N KB` working-note cap (`floor=18_000`, `default=28_000`, `W4-2`)."""
+    for c_file in ([Path(track_charter_path)] if track_charter_path else []) + [Path("PROJECT_CHARTER.md")]:
+        sec6 = _extract_charter_sec6_text(c_file)
+        if not sec6:
+            continue
+        m = re.search(
+            r"(?:notes?|working\s+notes?|drafts?)\s*(?:cap|budget|limit|<=|≤|under|below)\s*(?:<=|≤|:)?\s*(\d{2})\s*kb\b",
+            sec6,
+            flags=re.IGNORECASE,
+        )
+        if not m:
+            m = re.search(r"(?:<=|≤)\s*(\d{2})\s*kb\b", sec6, flags=re.IGNORECASE)
+        if m:
+            kb = int(m.group(1))
+            if 14 <= kb <= 40:
+                return max(18_000, kb * 1000)
+    return 28_000
+
+
+def wrap_overlong_prose_lines(
+    md_text: str, max_line_bytes: int = 500, wrap_width: int = 110
+) -> Tuple[str, int]:
+    """Auto-wrap plain prose lines `> 500` bytes without touching tables, code fences, math blocks, or headings (`W4-2`)."""
+    lines = str(md_text or "").splitlines()
+    out: List[str] = []
+    in_fence = False
+    in_math = False
+    wrapped_count = 0
+    for ln in lines:
+        s = ln.strip()
+        if s.startswith(("```", "~~~")):
+            in_fence = not in_fence
+            out.append(ln)
+            continue
+        if not in_fence and s.startswith("$$"):
+            if s == "$$" or s.count("$$") == 1:
+                in_math = not in_math
+            out.append(ln)
+            continue
+        if (
+            in_fence
+            or in_math
+            or not s
+            or s.startswith(("#", "|", ">", "<!--"))
+            or len(ln.encode("utf-8")) <= max_line_bytes
+        ):
+            out.append(ln)
+            continue
+        # Preserve list bullet indent if present
+        m_bul = re.match(r"^(\s*(?:[-*]|\d+\.)\s+)", ln)
+        if m_bul:
+            prefix = m_bul.group(1)
+            body = ln[len(prefix) :]
+            sub_indent = " " * len(prefix)
+            chunks = textwrap.wrap(
+                body,
+                width=wrap_width,
+                break_long_words=False,
+                break_on_hyphens=False,
+            )
+            if len(chunks) > 1:
+                wrapped_count += 1
+                out.append(prefix + chunks[0])
+                for ch in chunks[1:]:
+                    out.append(sub_indent + ch)
+            else:
+                out.append(ln)
+        else:
+            chunks = textwrap.wrap(
+                ln,
+                width=wrap_width,
+                break_long_words=False,
+                break_on_hyphens=False,
+            )
+            if len(chunks) > 1:
+                wrapped_count += 1
+                out.extend(chunks)
+            else:
+                out.append(ln)
+    return "\n".join(out) + ("\n" if md_text.endswith("\n") else ""), wrapped_count
+
+
+def analyze_note_structure(
+    md_text: str,
+    charter_max_bytes: Optional[int] = None,
+    is_unify: bool = False,
+) -> Dict[str, Any]:
+    """Deterministic word/byte/paragraph/theorem-part analyzer replacing the 360-line cliff (`U5`, `U31`, `W4-2`, `W4-10`)."""
+    full_txt = str(md_text or "")
+    full_bytes = len(full_txt.encode("utf-8"))
+    # Strip existing footer (`## Referee Verdict` / `## Audit & Verification Footer`) for body accounting
+    footer_m = re.search(
+        r"^#{1,3}\s+(?:(?:section\s+)?[0-9IVXLC]+(?:\.\d+)*[.):\s-]+)?(?:Referee\s+Verdict|Audit\s*&\s*Verification\s+Footer)\b",
+        full_txt,
+        flags=re.IGNORECASE | re.MULTILINE,
+    )
+    body_txt = full_txt[: footer_m.start()].rstrip() if footer_m else full_txt
+    body_bytes = len(body_txt.encode("utf-8"))
+    body_words = len(body_txt.split())
+
+    effective_max_bytes = max(18_000, int(charter_max_bytes or parse_charter_max_note_bytes()))
+    pre_referee_max_bytes = effective_max_bytes - 2_500
+
+    # Measure max paragraph words and max plain-prose line bytes
+    max_para_words = 0
+    max_prose_line_bytes = 0
+    in_fence = False
+    cur_para_words = 0
+    for ln in body_txt.splitlines():
+        s = ln.strip()
+        if s.startswith(("```", "~~~")):
+            in_fence = not in_fence
+            if cur_para_words > max_para_words:
+                max_para_words = cur_para_words
+            cur_para_words = 0
+            continue
+        if in_fence:
+            continue
+        if not s or s.startswith(("#", "|", "$$")):
+            if cur_para_words > max_para_words:
+                max_para_words = cur_para_words
+            cur_para_words = 0
+            continue
+        lb = len(ln.encode("utf-8"))
+        if not s.startswith(("|", ">", "<!--")) and lb > max_prose_line_bytes:
+            max_prose_line_bytes = lb
+        cur_para_words += len(s.split())
+    if cur_para_words > max_para_words:
+        max_para_words = cur_para_words
+
+    # Count distinct top-level Theorem / Main Theorem / Proposition headers
+    thm_headers = list(
+        re.finditer(
+            r"^\s*(?:\*\*|#{2,4}\s*)\s*(?:Main\s+)?(?:Theorem|Proposition)\b[^\r\n]*",
+            body_txt,
+            flags=re.IGNORECASE | re.MULTILINE,
+        )
+    )
+    detected_theorem_headers = len(thm_headers)
+
+    # Detect multi-setup omnibus `(1) ... (2) ... (3) ...` blocks inside a Theorem header (excluding TFAE equivalence lists)
+    omnibus_parts = 0
+    for idx_m, m_hdr in enumerate(thm_headers):
+        start_pos = m_hdr.start()
+        end_pos = (
+            thm_headers[idx_m + 1].start()
+            if idx_m + 1 < len(thm_headers)
+            else min(len(body_txt), start_pos + 3500)
+        )
+        chunk = body_txt[start_pos:end_pos]
+        proof_m = re.search(r"^\s*(?:\*\*|#{2,4}\s*)\s*Proof\b", chunk, flags=re.IGNORECASE | re.MULTILINE)
+        stmt_chunk = chunk[: proof_m.start()] if proof_m else chunk[:1800]
+        is_tfae = bool(
+            re.search(
+                r"\bfollowing\s+are\s+equivalent\b|\bare\s+equivalent\b|\btfae\b|\biff\b",
+                stmt_chunk[:400],
+                flags=re.IGNORECASE,
+            )
+        )
+        if not is_tfae:
+            numbered_items = re.findall(
+                r"^\s*(?:[-*]\s*)?(?:\(\d+\)|\d+\.|\([a-z]\))\s+\S",
+                stmt_chunk,
+                flags=re.MULTILINE,
+            )
+            if len(numbered_items) > omnibus_parts:
+                omnibus_parts = len(numbered_items)
+
+    # Non-equivalence theorem with >= 3 separate numbered parts counts as >= 2 structural theorems
+    structural_theorem_count = max(
+        1 if detected_theorem_headers == 0 else detected_theorem_headers,
+        (omnibus_parts - 1) if omnibus_parts >= 3 else 1,
+    )
+    needs_split = (
+        body_bytes > pre_referee_max_bytes
+        or (not is_unify and body_words > 2200)
+        or (not is_unify and structural_theorem_count >= 2)
+    )
+    return {
+        "full_bytes": full_bytes,
+        "body_bytes": body_bytes,
+        "body_words": body_words,
+        "effective_max_bytes": effective_max_bytes,
+        "pre_referee_max_bytes": pre_referee_max_bytes,
+        "max_paragraph_words": max_para_words,
+        "max_prose_line_bytes": max_prose_line_bytes,
+        "detected_theorem_headers": detected_theorem_headers,
+        "omnibus_theorem_parts": omnibus_parts,
+        "structural_theorem_count": structural_theorem_count,
+        "needs_split": needs_split,
+    }
+
+
+def cap_text_words(text: str, max_words: int, max_chars: int = 0) -> Tuple[str, str]:
+    """Return `(capped_text, overflow_text)` cleanly at sentence/word boundaries."""
+    cleaned = re.sub(r"\s+", " ", str(text or "")).strip()
+    words = cleaned.split()
+    if len(words) <= max_words and (not max_chars or len(cleaned) <= max_chars):
+        return cleaned, ""
+    head = " ".join(words[:max_words]).strip()
+    tail = " ".join(words[max_words:]).strip()
+    if max_chars and len(head) > max_chars:
+        cut_head = head[: max_chars - 3].rsplit(" ", 1)[0].rstrip(" ,;:")
+        extra = head[len(cut_head) :].strip()
+        head = cut_head + "..."
+        tail = (extra + " " + tail).strip()
+    return head, tail
+
+
+def enforce_pi_critic_contract_diet(pi_res: Dict[str, Any]) -> Tuple[Dict[str, Any], List[str]]:
+    """Enforce `W4-15` / `U37` PI Critic contract diet: `<= 120` w (`<= 850` chars) contract & `<= 2` pushbacks (`<= 45` w each)."""
+    out = dict(pi_res or {})
+    overflow_leads: List[str] = []
+
+    raw_contract = str(out.get("single_theorem_contract") or "").strip()
+    # Split off extra numbered deliverable clauses `(2)... (3)...` or `Theorem 2` into `deferred_leads`
+    m_extra_thm = re.search(
+        r"(?:\bTheorem\s+2\b|\bProposition\s+2\b|\bPart\s*\(2\)|\bClause\s*\(2\)|\n\s*\(2\)\s+)",
+        raw_contract,
+        flags=re.IGNORECASE,
+    )
+    if m_extra_thm and m_extra_thm.start() > 40:
+        overflow_part = raw_contract[m_extra_thm.start() :].strip()
+        raw_contract = raw_contract[: m_extra_thm.start()].strip()
+        if overflow_part:
+            overflow_leads.append(f"Deferred secondary contract clause: {overflow_part[:220]}")
+
+    capped_c, tail_c = cap_text_words(raw_contract, max_words=120, max_chars=850)
+    out["single_theorem_contract"] = capped_c
+    if tail_c:
+        overflow_leads.append(f"Deferred overflow from PI contract: {tail_c[:220]}")
+
+    raw_pbs = [str(x).strip() for x in (out.get("pi_pushbacks") or []) if str(x).strip()]
+    kept_pbs: List[str] = []
+    for idx_pb, pb in enumerate(raw_pbs):
+        if idx_pb < 2:
+            c_pb, _ = cap_text_words(pb, max_words=45, max_chars=320)
+            kept_pbs.append(c_pb)
+        else:
+            overflow_leads.append(f"Deferred extra PI hazard: {pb[:220]}")
+    out["pi_pushbacks"] = kept_pbs
+
+    existing_def = [str(x).strip() for x in (out.get("deferred_leads") or []) if str(x).strip()]
+    out["deferred_leads"] = list(dict.fromkeys(existing_def + overflow_leads))[:6]
+    return out, overflow_leads
+
+
 def ensure_referee_verdict_footer(
-    note_rel: str, ref_res: dict, foundation: str = "classical"
+    note_rel: str,
+    ref_res: dict,
+    foundation: str = "classical",
+    prover_meta: Optional[dict] = None,
 ) -> None:
+    """Unconditionally write/overwrite `## Audit & Verification Footer` so `apply_verdict_clamp()` is NEVER dropped (`W4-17`, `U35.2`)."""
     if not note_rel:
         return
     np = Path(note_rel)
@@ -1339,82 +2253,60 @@ def ensure_referee_verdict_footer(
     try:
         txt = np.read_text(encoding="utf-8", errors="replace")
         _OPT_SEC_NUM = r"(?:(?:section\s+)?[0-9IVXLC]+(?:\.\d+)*[.):\s-]+)?"
-        has_wrapper_sec = bool(
-            re.search(
-                rf"^#{{1,3}}\s+{_OPT_SEC_NUM}What\s+Survives\s+Removing",
-                txt,
-                flags=re.IGNORECASE | re.MULTILINE,
-            )
-        )
         omit_wrapper_sec = (
             foundation == "classical"
             and str(ref_res.get("framework_role") or "").strip() == "NOT_APPLICABLE"
         )
         surv = str(ref_res.get("what_survives_removing_wrapper") or "").strip()
+        rig_display = (
+            "VERIFIED_WITH_ERRATA_NOTE"
+            if ref_res.get("_verified_with_errata_note")
+            else str(ref_res.get("rigor_verdict") or "GAP").strip()
+        )
+        amb_kind = str(ref_res.get("ambient_change_kind") or "CHARTER_NATIVE").strip()
+        scope_cav = str(ref_res.get("scope_boundary_caveat") or "").strip()
+        used_hyp = str((prover_meta or {}).get("used_hypotheses_audit") or "").strip()
+        ver_scope = str((prover_meta or {}).get("verifier_scope") or "").strip()
+        sore_th = str(ref_res.get("sore_thumbs_and_hypotheses") or "").strip()
 
-        verdict_lines = [
-            "## Referee Verdict",
+        footer_lines = [
+            "## Audit & Verification Footer",
             "",
             (
-                f"- **Rigor:** `{ref_res['rigor_verdict']}` | "
-                f"**Clarity:** `{ref_res['clarity_verdict']}` | "
-                f"**Novelty:** `{ref_res['novelty_verdict']}` | "
-                f"**Framework Role:** `{ref_res['framework_role']}` | "
-                f"**Winning Angle:** `{ref_res['winning_angle']}`"
+                f"- **Rigor:** `{rig_display}` | "
+                f"**Clarity:** `{ref_res.get('clarity_verdict', 'CRISP')}` | "
+                f"**Novelty:** `{ref_res.get('novelty_verdict', 'SHARPENS_PRIOR_ART')}` | "
+                f"**Framework Role:** `{ref_res.get('framework_role', 'NOT_APPLICABLE')}` | "
+                f"**Winning Angle:** `{ref_res.get('winning_angle', 'direct')}` | "
+                f"**Ambient Change:** `{amb_kind}`"
             ),
-            f"- **Takeaway:** {ref_res['takeaway'].strip()}",
+            f"- **Takeaway:** {str(ref_res.get('takeaway') or '').strip()}",
         ]
-        if ref_res.get("sore_thumbs_and_hypotheses", "").strip():
-            verdict_lines.append(
-                f"- **Sore Thumbs / Hypotheses:** {ref_res['sore_thumbs_and_hypotheses'].strip()}"
-            )
-        verdict_block = "\n".join(verdict_lines) + "\n"
+        if surv and not omit_wrapper_sec:
+            footer_lines.append(f"- **What Survives Removing the Wrapper:** {surv}")
+        if scope_cav:
+            footer_lines.append(f"- **Scope Boundary Caveat:** {scope_cav}")
+        if used_hyp:
+            footer_lines.append(f"- **Used-Hypotheses Audit:** {used_hyp}")
+        if sore_th:
+            footer_lines.append(f"- **Sore Thumbs / Sharpness:** {sore_th}")
+        if ver_scope:
+            footer_lines.append(f"- **Verifier Scope:** {ver_scope}")
+        footer_block = "\n".join(footer_lines) + "\n"
 
-        verdict_re = rf"^#{{1,3}}\s+{_OPT_SEC_NUM}Referee\s+Verdict\b[^\r\n]*$"
+        verdict_re = rf"^#{{1,3}}\s+{_OPT_SEC_NUM}(?:Referee\s+Verdict|Audit\s*&\s*Verification\s+Footer)\b[^\r\n]*$"
         updated = txt
-        m_verdict = re.search(
-            verdict_re,
-            updated,
-            flags=re.IGNORECASE | re.MULTILINE,
-        )
-        if surv and not has_wrapper_sec and not omit_wrapper_sec:
-            wrap_block = f"## What Survives Removing the Wrapper?\n\n{surv}\n"
-            if m_verdict is not None:
-                updated = (
-                    updated[: m_verdict.start()].rstrip()
-                    + "\n\n"
-                    + wrap_block
-                    + "\n"
-                    + updated[m_verdict.start() :]
-                )
-                m_verdict = re.search(
-                    verdict_re,
-                    updated,
-                    flags=re.IGNORECASE | re.MULTILINE,
-                )
-            else:
-                updated = updated.rstrip() + "\n\n" + wrap_block
-
+        m_verdict = re.search(verdict_re, updated, flags=re.IGNORECASE | re.MULTILINE)
         if m_verdict is None:
-            updated = updated.rstrip() + "\n\n" + verdict_block
+            updated = updated.rstrip() + "\n\n" + footer_block
         else:
+            # UNCONDITIONAL overwrite (`W4-17`): never skip when `Rigor:` already exists!
             after_hdr = updated[m_verdict.end() :]
             next_h2 = re.search(r"^#{1,2}\s+\S", after_hdr, flags=re.MULTILINE)
-            sec_body = after_hdr[: next_h2.start()] if next_h2 else after_hdr
             sec_rest = after_hdr[next_h2.start() :] if next_h2 else ""
-            is_placeholder = bool(
-                re.search(
-                    r"\*\(?\s*pending\b|\bpending\s+(?:one-shot|cold|round|referee)",
-                    sec_body,
-                    flags=re.IGNORECASE,
-                )
-            ) or not bool(
-                re.search(r"\b(?:Rigor|Verdict)\s*:", sec_body, flags=re.IGNORECASE)
-            )
-            if is_placeholder:
-                prefix = updated[: m_verdict.start()].rstrip()
-                suffix = ("\n" + sec_rest.lstrip()) if sec_rest.strip() else ""
-                updated = prefix + "\n\n" + verdict_block + suffix
+            prefix = updated[: m_verdict.start()].rstrip()
+            suffix = ("\n" + sec_rest.lstrip()) if sec_rest.strip() else ""
+            updated = prefix + "\n\n" + footer_block + suffix
 
         if updated != txt:
             with np.open("w", encoding="utf-8", newline="\n") as f:
@@ -1433,9 +2325,12 @@ def clean_retired_formulations_list(raw_items: Any) -> List[str]:
 
 
 def apply_verdict_clamp(
-    ref_res: dict, foundation: str, is_unify_pass: bool = False
+    ref_res: dict,
+    foundation: str,
+    is_unify_pass: bool = False,
+    note_metrics: Optional[Dict[str, Any]] = None,
 ) -> Tuple[List[str], bool]:
-    """Deterministic v0.4.9 anti-inflation, extra-axiom, additive-unify, theorem-count & clause-debt clamp."""
+    """Deterministic v0.5.0 anti-inflation, extra-axiom, additive-unify, theorem-count, tautology & byte-overrun clamp."""
     clamps: List[str] = []
     clause_debt = False
     rig = str(ref_res.get("rigor_verdict") or "GAP").strip()
@@ -1443,12 +2338,15 @@ def apply_verdict_clamp(
     nov = str(ref_res.get("novelty_verdict") or "KNOWN_BACKGROUND").strip()
     clar = str(ref_res.get("clarity_verdict") or "CRISP").strip()
     clauses = max(0, int(ref_res.get("unbundled_clause_count") or 0))
-    thm_cnt = max(1, int(ref_res.get("top_level_theorem_count") or 1))
+    reported_thm_cnt = max(1, int(ref_res.get("top_level_theorem_count") or 1))
+    struct_thm_cnt = max(1, int((note_metrics or {}).get("structural_theorem_count") or 1))
+    thm_cnt = max(reported_thm_cnt, struct_thm_cnt)
     num_cert = bool(ref_res.get("relies_on_unconceptualized_numerical_certificate", False))
     extra_axioms = bool(ref_res.get("uses_extra_set_axioms_beyond_charter", False))
+    tautology_flag = bool(ref_res.get("tautology_clause_detected", False))
     retired = clean_retired_formulations_list(ref_res.get("retired_formulations"))
 
-    # §1.1: Additive pass with 0 genuine retirements cannot claim UNIFYING_CONCEPT
+    # Additive pass with 0 genuine retirements cannot claim UNIFYING_CONCEPT
     if f_role == "UNIFYING_CONCEPT" and not is_unify_pass and len(retired) == 0:
         surv_low = str(ref_res.get("what_survives_removing_wrapper") or "").strip().lower()
         purely_elem = surv_low.startswith(("purely classical", "no elevated wrapper", "n/a"))
@@ -1479,7 +2377,6 @@ def apply_verdict_clamp(
         )
         nov = "SHARPENS_PRIOR_ART"
 
-    # §1.4: Extra set-theoretic axioms beyond Charter (CH, MA, cov(M)=c, V=L, etc.) clamp at SHARPENS_PRIOR_ART
     if extra_axioms and nov in ("GENUINELY_NEW", "NONTRIVIAL_BRIDGE"):
         ref_res["novelty_verdict"] = "SHARPENS_PRIOR_ART"
         clamps.append(
@@ -1530,19 +2427,35 @@ def apply_verdict_clamp(
         cert_tag = "[COMPUTATIONAL CERTIFICATE — conceptual proof open]"
         cur_st = str(ref_res.get("sore_thumbs_and_hypotheses") or "").strip()
         if cert_tag.lower() not in cur_st.lower():
-            ref_res["sore_thumbs_and_hypotheses"] = (
-                f"{cert_tag} {cur_st}".strip()
-            )
+            ref_res["sore_thumbs_and_hypotheses"] = f"{cert_tag} {cur_st}".strip()
 
-    # §1.2: Multi-theorem bundle clamp (`top_level_theorem_count >= 3` on non-unification pass)
-    if thm_cnt >= 3 and not is_unify_pass:
+    # Multi-theorem bundle clamp (`W4-2`, `W4-10`): `>= 2` on non-unify pass -> `NEEDS_RECAST`
+    if thm_cnt >= 2 and not is_unify_pass:
         clause_debt = True
         if clar == "CRISP":
             ref_res["clarity_verdict"] = "NEEDS_RECAST"
             clar = "NEEDS_RECAST"
             clamps.append(
-                f"clamped clarity CRISP -> NEEDS_RECAST ({thm_cnt} bundled top-level theorems on non-unify pass)"
+                f"clamped clarity CRISP -> NEEDS_RECAST ({thm_cnt} bundled top-level/omnibus theorems on non-unify pass)"
             )
+
+    # Post-footer byte overrun clamp (`W4-2`, `U31.2`)
+    if note_metrics:
+        eff_cap = int(note_metrics.get("effective_max_bytes") or 28_000)
+        full_b = int(note_metrics.get("full_bytes") or 0)
+        if full_b > eff_cap and clar == "CRISP":
+            ref_res["clarity_verdict"] = "NEEDS_RECAST"
+            clar = "NEEDS_RECAST"
+            clause_debt = True
+            clamps.append(
+                f"clamped clarity CRISP -> NEEDS_RECAST (note size {full_b} B exceeds {eff_cap} B cap)"
+            )
+
+    # 3-line tautology clause demotion (`U33.2`)
+    if tautology_flag and clar == "CRISP":
+        ref_res["clarity_verdict"] = "NEEDS_RECAST"
+        clar = "NEEDS_RECAST"
+        clamps.append("clamped clarity CRISP -> NEEDS_RECAST (3-line tautology clause co-billed in Main Theorem)")
 
     if clauses >= 7 and not retired and f_role != "UNIFYING_CONCEPT":
         clause_debt = True
@@ -1553,6 +2466,433 @@ def apply_verdict_clamp(
             )
 
     return clamps, clause_debt
+
+
+def validate_research_state_md(md_text: str) -> Dict[str, Any]:
+    """Anti-gaming `RESEARCH_STATE.md` validator (`W4-4`, `U25.1`)."""
+    raw_full = str(md_text or "")
+    cleaned = re.sub(r"<!--[\s\S]*?-->", "", raw_full).strip()
+    utf8_bytes = len(raw_full.encode("utf-8"))
+    word_count = len(cleaned.split())
+    violations: List[str] = []
+
+    if utf8_bytes > 14_000:
+        violations.append(f"UTF-8 bytes {utf8_bytes} > 14,000 cap")
+    if word_count > 1_800:
+        violations.append(f"word count {word_count} > 1,800 cap")
+
+    sec1 = re.split(r"^##\s+2\.", cleaned, maxsplit=1, flags=re.MULTILINE)[0]
+    spine_words = 0
+    m_spine = re.search(
+        r"^###\s+(?:Active\s+Working\s+Spine|Canonical\s+Paper\s+Definition\s+Spine)\b[^\r\n]*\r?\n([\s\S]*?)(?=^#{2,3}\s+|^\|[^\r\n]*\||\Z)",
+        sec1,
+        flags=re.IGNORECASE | re.MULTILINE,
+    )
+    if m_spine:
+        spine_words = len(m_spine.group(1).strip().split())
+        if spine_words > 220:
+            violations.append(f"Active Working Spine {spine_words} words > 220 cap")
+
+    # Parse individual comma/semicolon-separated symbols inside any row/bullet tagged `[CYCLE-AUXILIARY`
+    aux_symbol_count = 0
+    for ln in sec1.splitlines():
+        if "[cycle-auxiliary" not in ln.lower():
+            continue
+        s = ln.strip()
+        row_syms = 0
+        if s.startswith("|"):
+            cells = [c.strip() for c in s.strip("|").split("|")]
+            first_col = cells[0] if cells else ""
+            parts = [p.strip() for p in re.split(r"[,;/]", first_col) if p.strip()]
+            row_syms = max(1, len(parts))
+        else:
+            # Count distinct math/code tokens before the colon or dash
+            head_part = re.split(r":|—|–", s, maxsplit=1)[0]
+            parts = [p.strip() for p in re.split(r"[,;]", head_part) if p.strip()]
+            row_syms = max(1, len(parts))
+        aux_symbol_count += row_syms
+        if row_syms > 2:
+            violations.append(f"Single [CYCLE-AUXILIARY] row bundles {row_syms} symbols (> 2 max per row)")
+    if aux_symbol_count > 5:
+        violations.append(f"Total [CYCLE-AUXILIARY] symbols {aux_symbol_count} > 5 cap")
+
+    # Section 2: `<= 8` active rows and `<= 2` note links / cycle refs per row
+    sec2_match = re.search(
+        r"^##\s+2\.[^\r\n]*\r?\n([\s\S]*?)(?=^##\s+3\.|^###\s+2b\.|\Z)",
+        cleaned,
+        flags=re.IGNORECASE | re.MULTILINE,
+    )
+    sec2_rows = 0
+    max_links_per_row = 0
+    if sec2_match:
+        for ln in sec2_match.group(1).splitlines():
+            s = ln.strip()
+            if not s.startswith("|") or re.match(r"^\|[\s:-]+\|", s):
+                continue
+            low_s = s.lower()
+            if "| node" in low_s and "status" in low_s:
+                continue
+            sec2_rows += 1
+            md_links = len(re.findall(r"\([^()\s]+\.md(?:#[^()\s]*)?\)", s))
+            cyc_refs = len(
+                set(
+                    re.sub(r"[\s_-]+", "", m.group(0).lower())
+                    for m in re.finditer(r"\b(?:c\d+|cycle[-_\s]?\d+|carbon[-_\s]?\d+)\b", s, flags=re.IGNORECASE)
+                )
+            )
+            row_links = max(md_links, cyc_refs)
+            if row_links > max_links_per_row:
+                max_links_per_row = row_links
+    if sec2_rows > 8:
+        violations.append(f"§2 has {sec2_rows} active rows (> 8 cap)")
+    if max_links_per_row > 2:
+        violations.append(f"§2 bundles {max_links_per_row} note links/cycles in one row (> 2 max per row)")
+
+    return {
+        "ok": len(violations) == 0,
+        "violations": violations,
+        "utf8_bytes": utf8_bytes,
+        "word_count": word_count,
+        "spine_words": spine_words,
+        "auxiliary_symbol_count": aux_symbol_count,
+        "sec2_row_count": sec2_rows,
+        "max_links_per_sec2_row": max_links_per_row,
+    }
+
+
+def run_testbed_regression_gate(timeout_sec: int = 15) -> Tuple[bool, str]:
+    """Deterministically execute `{checks_dir}/testbed.py` (or legacy fallback) (`U2.2`)."""
+    candidates = [Path(checks_dir) / "testbed.py"]
+    if track and track_root != ".":
+        candidates.append(Path(track_root) / "checks" / "testbed.py")
+    tb = next((c for c in candidates if c.is_file()), None)
+    if tb is None:
+        return True, "no_testbed_present"
+    try:
+        proc = subprocess.run(
+            [sys.executable, str(tb)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout_sec,
+        )
+        out = (proc.stdout.strip() + "\n" + proc.stderr.strip()).strip()
+        if proc.returncode == 0:
+            return True, out[-280:] if out else "ok"
+        return False, f"exit={proc.returncode}: {out[-360:]}"
+    except subprocess.TimeoutExpired:
+        return False, f"testbed.py timed out after {timeout_sec}s"
+    except Exception as exc:
+        return False, f"testbed.py error: {exc}"
+
+
+def check_verbatim_tex_quote_gate(note_text: str) -> Tuple[bool, str]:
+    """Verify any note claiming to refute/correct a `.tex` manuscript line includes a verbatim quote (`U3.3`)."""
+    txt = str(note_text or "")
+    m_claim = re.search(
+        r"(?:refut(?:es?|ed|ing)|disprov(?:es?|ed)|false\s+claim|errat(?:um|a)\s+in|fixes?\s+(?:an?\s+)?bug\s+in)[^\r\n]{0,120}\.tex\b",
+        txt,
+        flags=re.IGNORECASE,
+    )
+    if not m_claim:
+        return True, ""
+    has_quote = bool(re.search(r'"[^"\r\n]{20,}"|“[^”\r\n]{20,}”|^>\s*[^\r\n]{20,}', txt, flags=re.MULTILINE))
+    if not has_quote:
+        return False, (
+            "Verbatim `.tex` Quote Gate failed: note claims to refute/correct a `.tex` file "
+            "without quoting the exact 1-2 sentence `.tex` text verbatim (`>= 20` chars)!"
+        )
+    return True, ""
+
+
+def apply_backlog_closures(closed_items: Iterable[str], cycle_label: str) -> int:
+    """Auto-flip matched `[OPEN]` / `- [ ]` entries in `IDEA_BACKLOG.md` to `[DONE]` / `- [x]` (`W4-11`)."""
+    items = [str(x).strip() for x in (closed_items or []) if len(str(x).strip()) >= 6]
+    bp = Path(backlog_path)
+    if not items or not bp.is_file():
+        return 0
+    try:
+        lines = bp.read_text(encoding="utf-8", errors="replace").splitlines()
+    except Exception:
+        return 0
+    flipped = 0
+    out_lines: List[str] = []
+    for ln in lines:
+        low_ln = ln.lower()
+        matched = any(it.lower()[:36] in low_ln for it in items)
+        if matched:
+            if re.search(r"\[(?:OPEN|IN-PROGRESS)\]", ln, flags=re.IGNORECASE):
+                ln = re.sub(
+                    r"\[(?:OPEN|IN-PROGRESS)\]",
+                    f"[DONE — {cycle_label}]",
+                    ln,
+                    count=1,
+                    flags=re.IGNORECASE,
+                )
+                flipped += 1
+            elif re.match(r"^\s*[-*]\s*\[\s*\]\s+", ln):
+                ln = re.sub(r"^(\s*[-*]\s*)\[\s*\](\s+)", rf"\1[x]\2({cycle_label}) ", ln, count=1)
+                flipped += 1
+        out_lines.append(ln)
+    if flipped > 0:
+        try:
+            with bp.open("w", encoding="utf-8", newline="\n") as f:
+                f.write("\n".join(out_lines) + "\n")
+        except Exception:
+            return 0
+    return flipped
+
+
+AUDIT_LEDGER_HEADER = "section_id\tclaim_label\tline_range\tstatus\tnote_path"
+VALID_AUDIT_STATUSES = {
+    "UNVETTED",
+    "VERIFIED_INTACT",
+    "PROSE_SCOPE_TIGHTENED",
+    "PROOF_GAP_REPAIRED",
+    "REFUTED",
+}
+
+
+def init_or_update_audit_ledger(
+    updates: Optional[List[Dict[str, str]]] = None,
+    local_tex_outlines: Optional[List[Tuple[str, str]]] = None,
+) -> int:
+    """Auto-maintain `{notes_dir}/AUDIT_LEDGER.tsv` for `[UNVETTED]` Charter §3 drafts (`U24`, `W4-12`)."""
+    lp = Path(audit_ledger_path)
+    rows: Dict[Tuple[str, str], List[str]] = {}
+    order: List[Tuple[str, str]] = []
+    if lp.is_file():
+        try:
+            for ln in lp.read_text(encoding="utf-8", errors="replace").splitlines()[1:]:
+                cols = ln.split("\t")
+                if len(cols) >= 5:
+                    key = (cols[0].strip(), cols[1].strip())
+                    rows[key] = [c.strip() for c in cols[:5]]
+                    order.append(key)
+        except Exception:
+            pass
+
+    changed = 0
+    for tex_stem, outline_md in (local_tex_outlines or []):
+        for ln in outline_md.splitlines():
+            m = re.match(
+                r"^-\s+\*\*(Theorem|Lemma|Proposition|Corollary|Definition|Conjecture|Claim|Axiom)\*\*[^\r\n]*?`?(L\d+-L\d+)`?",
+                ln.strip(),
+                flags=re.IGNORECASE,
+            )
+            if not m:
+                continue
+            lbl_m = re.search(r"\(`([^`]+)`\)", ln)
+            claim_lbl = lbl_m.group(1) if lbl_m else f"{m.group(1)}_{m.group(2)}"
+            key = (tex_stem, claim_lbl)
+            if key not in rows:
+                rows[key] = [tex_stem, claim_lbl, m.group(2), "UNVETTED", "-"]
+                order.append(key)
+                changed += 1
+
+    for upd in (updates or []):
+        sec_id = _clean_tsv_cell(str(upd.get("section_id") or "manuscript"), 48)
+        claim_lbl = _clean_tsv_cell(str(upd.get("claim_label") or ""), 64)
+        if not claim_lbl:
+            continue
+        l_range = _clean_tsv_cell(str(upd.get("line_range") or "-"), 32)
+        st = str(upd.get("status") or "VERIFIED_INTACT").strip().upper()
+        if st not in VALID_AUDIT_STATUSES:
+            st = "VERIFIED_INTACT"
+        n_path = _clean_tsv_cell(str(upd.get("note_path") or "-"), 140)
+        key = (sec_id, claim_lbl)
+        if key not in rows:
+            order.append(key)
+        rows[key] = [sec_id, claim_lbl, l_range, st, n_path]
+        changed += 1
+
+    if changed > 0 and order:
+        lp.parent.mkdir(parents=True, exist_ok=True)
+        out_lines = [AUDIT_LEDGER_HEADER] + ["\t".join(rows[k]) for k in order]
+        try:
+            with lp.open("w", encoding="utf-8", newline="\n") as f:
+                f.write("\n".join(out_lines) + "\n")
+        except Exception:
+            return 0
+    return changed
+
+
+def build_unvetted_ledger_digest(max_lines: int = 8) -> str:
+    lp = Path(audit_ledger_path)
+    if not lp.is_file():
+        return ""
+    unvetted: List[str] = []
+    try:
+        for ln in lp.read_text(encoding="utf-8", errors="replace").splitlines()[1:]:
+            cols = ln.split("\t")
+            if len(cols) >= 4 and cols[3].strip().upper() == "UNVETTED":
+                unvetted.append(f"- `{cols[0]}` `{cols[1]}` (`{cols[2]}`) — `UNVETTED`")
+    except Exception:
+        return ""
+    if not unvetted:
+        return ""
+    head = unvetted[:max_lines]
+    tail_note = f"\n- *(+{len(unvetted) - max_lines} more in `{audit_ledger_path}`)*" if len(unvetted) > max_lines else ""
+    return f"REMAINING `[UNVETTED]` MANUSCRIPT ITEMS (`{audit_ledger_path}`):\n" + "\n".join(head) + tail_note
+
+
+def reconcile_charter_hypothesis_refutation(
+    cycle_label: str, refutation_text: str, note_rel: str
+) -> bool:
+    """Append non-destructive `[AUTO-AMENDED AFTER VERIFIED PASS <cycle>]` note to Charter §6 (`U21.2`)."""
+    ref_clean = re.sub(r"\s+", " ", str(refutation_text or "")).strip()
+    if not ref_clean or ref_clean.lower() in ("none", "n/a", "no", "false"):
+        return False
+    target_c = Path(track_charter_path) if (track_charter_path and Path(track_charter_path).is_file()) else Path("PROJECT_CHARTER.md")
+    if not target_c.is_file():
+        return False
+    try:
+        orig = target_c.read_text(encoding="utf-8", errors="replace")
+        amend_line = (
+            f"- [AUTO-AMENDED AFTER VERIFIED PASS {cycle_label} — {today}]: "
+            f"{ref_clean[:260]} (see `{note_rel}`)"
+        )
+        if amend_line in orig:
+            return False
+        updated = orig.rstrip() + "\n" + amend_line + "\n"
+        with target_c.open("w", encoding="utf-8", newline="\n") as f:
+            f.write(updated)
+        return True
+    except Exception:
+        return False
+
+
+def sync_prior_art_demotions(audited_claims: List[Dict[str, Any]]) -> int:
+    """Deterministically propagate `Prior-Art Auditor` novelty demotions across `RESEARCH_STATE.md` §2, `RESULTS.tsv`, AND kept note footers (`W4-13`, `U6.4`)."""
+    if not audited_claims:
+        return 0
+    STATUS_TO_NOVELTY = {
+        "KNOWN_RECOVERED": "KNOWN_BACKGROUND",
+        "TRIVIAL_REPACKAGING": "TRIVIAL_REPACKAGING",
+        "EXTENDS_PRIOR_ART": "SHARPENS_PRIOR_ART",
+    }
+    NOVELTY_RANK = {
+        "KNOWN_BACKGROUND": 0,
+        "TRIVIAL_REPACKAGING": 1,
+        "PROVISIONAL_UNREAD": 2,
+        "SHARPENS_PRIOR_ART": 3,
+        "NONTRIVIAL_BRIDGE": 4,
+        "GENUINELY_NEW": 5,
+    }
+    demotions: List[Tuple[str, str, str]] = []
+    for item in audited_claims:
+        cid = str(item.get("cycle_id") or "").strip()
+        st = str(item.get("status") or "").strip().upper()
+        rec_nov = str(item.get("recommended_novelty_verdict") or "").strip().upper()
+        target_nov = rec_nov if rec_nov in NOVELTY_RANK else STATUS_TO_NOVELTY.get(st, "")
+        cit = str(item.get("citation_and_delta") or "").strip()
+        if cid and target_nov and NOVELTY_RANK.get(target_nov, 5) <= 3:
+            demotions.append((cid, target_nov, cit))
+    if not demotions:
+        return 0
+
+    synced = 0
+    # 1. Update `RESULTS.tsv` and collect linked note paths
+    rpath = Path(results_path)
+    note_targets: List[Tuple[str, str]] = []
+    if rpath.is_file():
+        try:
+            rlines = rpath.read_text(encoding="utf-8", errors="replace").splitlines()
+            r_changed = False
+            for idx in range(1, len(rlines)):
+                cols = rlines[idx].split("\t")
+                if len(cols) < 6:
+                    continue
+                row_cid = cols[1].strip().lower()
+                for cid, target_nov, _ in demotions:
+                    norm_cid = re.sub(r"^(?:cycle|c)[-_\s]*", "", cid.lower())
+                    norm_row = re.sub(r"^(?:cycle|c)[-_\s]*", "", row_cid)
+                    if row_cid == cid.lower() or (norm_cid and norm_cid == norm_row):
+                        clar_part, _, old_nov = cols[4].partition("|")
+                        if NOVELTY_RANK.get(target_nov, 5) < NOVELTY_RANK.get(old_nov.strip().upper(), 5):
+                            cols[4] = f"{clar_part.strip()}|{target_nov}"
+                            rlines[idx] = "\t".join(cols)
+                            r_changed = True
+                            synced += 1
+                        note_p = cols[5].strip()
+                        if note_p and note_p != "-":
+                            note_targets.append((note_p, target_nov))
+            if r_changed:
+                with rpath.open("w", encoding="utf-8", newline="\n") as f:
+                    f.write("\n".join(rlines) + "\n")
+        except Exception:
+            pass
+
+    # 2. Update kept note footers (`**Novelty:** \`...\``)
+    for note_rel, target_nov in note_targets:
+        cands = [Path(note_rel)]
+        if track_root:
+            cands.append(Path(track_root) / note_rel)
+        cands.append(Path(notes_dir) / Path(note_rel).name)
+        np = next((c for c in cands if c.is_file()), None)
+        if np is None:
+            continue
+        try:
+            ntxt = np.read_text(encoding="utf-8", errors="replace")
+            def _downgrade_nov(m: Any) -> str:
+                cur = m.group(1).strip().upper()
+                if NOVELTY_RANK.get(target_nov, 5) < NOVELTY_RANK.get(cur, 5):
+                    return f"**Novelty:** `{target_nov}`"
+                return m.group(0)
+            n_upd = re.sub(r"\*\*Novelty:\*\*\s*`([A-Z_]+)`", _downgrade_nov, ntxt)
+            if n_upd != ntxt:
+                with np.open("w", encoding="utf-8", newline="\n") as f:
+                    f.write(n_upd)
+                synced += 1
+        except Exception:
+            pass
+
+    # 3. Update `RESEARCH_STATE.md` §2 badges for matching cycle IDs or linked note filenames
+    sp = Path(state_path)
+    if sp.is_file():
+        try:
+            slines = sp.read_text(encoding="utf-8", errors="replace").splitlines()
+            s_changed = False
+            in_sec2 = False
+            note_stems_by_nov = [(Path(nr).name.lower(), tn) for nr, tn in note_targets]
+            for idx, ln in enumerate(slines):
+                if ln.strip().startswith("## "):
+                    in_sec2 = bool(re.match(r"^##\s+2\.", ln.strip()))
+                    continue
+                if not in_sec2 or not ln.strip().startswith("|"):
+                    continue
+                low_ln = ln.lower()
+                for cid, target_nov, _ in demotions:
+                    norm_num = re.sub(r"^(?:cycle|c)[-_\s]*", "", cid.lower())
+                    match_pat = (
+                        rf"(?<![a-z0-9])(?:c{re.escape(norm_num)}|cycle[-_\s]?{re.escape(norm_num)})(?![a-z0-9])"
+                        if norm_num.isdigit()
+                        else re.escape(cid.lower())
+                    )
+                    matched_note = any(stem in low_ln and tn == target_nov for stem, tn in note_stems_by_nov)
+                    if matched_note or re.search(match_pat, low_ln):
+                        def _downgrade_badge(m: Any) -> str:
+                            cur = m.group(1).strip().upper()
+                            if NOVELTY_RANK.get(target_nov, 5) < NOVELTY_RANK.get(cur, 5):
+                                return f"[{target_nov}]"
+                            return m.group(0)
+                        new_ln = re.sub(
+                            r"\[(GENUINELY_NEW|NONTRIVIAL_BRIDGE|SHARPENS_PRIOR_ART|PROVISIONAL_UNREAD)\]",
+                            _downgrade_badge,
+                            ln,
+                        )
+                        if new_ln != ln:
+                            slines[idx] = new_ln
+                            ln = new_ln
+                            s_changed = True
+                            synced += 1
+            if s_changed:
+                with sp.open("w", encoding="utf-8", newline="\n") as f:
+                    f.write("\n".join(slines) + "\n")
+        except Exception:
+            pass
+    return synced
 
 
 def _utf8_line_truncate(text: str, max_bytes: int) -> Tuple[str, bool]:
@@ -1571,9 +2911,43 @@ def _utf8_line_truncate(text: str, max_bytes: int) -> Tuple[str, bool]:
     return "".join(acc).rstrip() + "\n...(truncated at UTF-8 byte cap)...\n", True
 
 
-def _extract_charter_core_sections(md_text: str) -> str:
-    """Keep §6, §1, §4, §2 of a Charter (prioritizing Steers & Frontier, skipping §3 File Map & §5 Git)."""
+def _collapse_superseded_charter_sec6(sec6_lines: List[str]) -> List[str]:
+    """Collapse older §6 bullets preceding the latest `[SUPERSEDES]` / `[AUTO-AMENDED]` marker (`U4.3`)."""
+    if len(sec6_lines) <= 2:
+        return sec6_lines
+    hdr = sec6_lines[0]
+    body = sec6_lines[1:]
+    sup_idx = -1
+    for idx, ln in enumerate(body):
+        if re.search(
+            r"\[(?:\d{4}-\d{2}-\d{2}\s*[—–-]\s*)?SUPERSEDES\b|\[AUTO-AMENDED\b",
+            ln,
+            flags=re.IGNORECASE,
+        ):
+            sup_idx = idx
+    if sup_idx <= 0:
+        return sec6_lines
+    older = [ln for ln in body[:sup_idx] if ln.strip()]
+    newer = body[sup_idx:]
+    if not older:
+        return sec6_lines
+    collapsed = [hdr] + newer + ["", "#### (Historical / Superseded — Do Not Target)"]
+    for ol in older[:6]:
+        collapsed.append(f"- *(superseded)* {ol.strip()[:120]}")
+    return collapsed
+
+
+def _extract_charter_core_sections(
+    md_text: str,
+    include_sec3_map: bool = True,
+    max_sec3_bytes: int = 1800,
+    skip_sections: Optional[Set[int]] = None,
+) -> str:
+    """Keep §6 (`[SUPERSEDES]`-parsed), §1, §3 (`<= 1,800` B File Map), §4, §2 (`U4.3`, `U7.1`)."""
     cleaned = re.sub(r"<!--[\s\S]*?-->", "", md_text)
+    skipped = set(skip_sections or set()) | {5}
+    if not include_sec3_map:
+        skipped.add(3)
     sections: Dict[int, List[str]] = {}
     order_seen: List[int] = []
     cur_sec = 0
@@ -1586,13 +2960,19 @@ def _extract_charter_core_sections(md_text: str) -> str:
             if cur_sec not in sections:
                 sections[cur_sec] = []
                 order_seen.append(cur_sec)
-        if cur_sec in (3, 5):
+        if cur_sec in skipped:
             continue
         sections[cur_sec].append(ln)
 
-    priority_order = [0, 6, 1, 4, 2]
+    if 6 in sections and sections[6]:
+        sections[6] = _collapse_superseded_charter_sec6(sections[6])
+    if 3 in sections and sections[3]:
+        s3_txt, _ = _utf8_line_truncate("\n".join(sections[3]).strip(), max_sec3_bytes)
+        sections[3] = s3_txt.splitlines()
+
+    priority_order = [0, 6, 1, 3, 4, 2]
     ordered_keys = [k for k in priority_order if k in sections] + [
-        k for k in order_seen if k not in priority_order and k not in (3, 5)
+        k for k in order_seen if k not in priority_order and k not in skipped
     ]
     out_blocks: List[str] = []
     for k in ordered_keys:
@@ -1603,23 +2983,31 @@ def _extract_charter_core_sections(md_text: str) -> str:
 
 
 def build_charter_and_state_bundle(max_bytes: int = 44000) -> Tuple[str, bool]:
-    """0-second Python Charter + RESEARCH_STATE.md bundle (Track-first & §6-first, <= 44 KB)."""
-    charter_budget = min(26500, max(10000, max_bytes - 14000))
+    """0-second Python Charter + `RESEARCH_STATE.md` bundle with guaranteed `>= 16,000` B floor for `RESEARCH_STATE.md` (`W4-21b`, `U7.1`)."""
+    state_floor_bytes = min(16_000, max(8_000, max_bytes // 2))
+    charter_budget = min(22_000, max(8_000, max_bytes - state_floor_bytes - 500))
     charter_parts: List[str] = []
     included_charters: List[str] = []
     truncated_charters: List[str] = []
     used_charter_bytes = 0
 
-    charter_sources: List[Tuple[str, str]] = []
-    if track_charter_path and Path(track_charter_path).is_file():
-        charter_sources.append((track_charter_path, "Track (specializes root; §6->§1->§4->§2)"))
+    has_track_charter = bool(track_charter_path and Path(track_charter_path).is_file())
+    charter_sources: List[Tuple[str, str, Optional[Set[int]]]] = []
+    if has_track_charter:
+        charter_sources.append((track_charter_path, "Track (§6->§1->§3->§4->§2)", None))
     if Path("PROJECT_CHARTER.md").is_file():
-        charter_sources.append(("PROJECT_CHARTER.md", "Root (§6->§1->§4->§2)"))
+        # Deduplicate root §1/§2/§4 when overridden by Track Charter so `RESEARCH_STATE.md` never truncates!
+        root_skip = {1, 2, 4} if has_track_charter else None
+        root_desc = "Root (§6 & §3 shared map; §1/§2/§4 specialized in Track)" if has_track_charter else "Root (§6->§1->§3->§4->§2)"
+        charter_sources.append(("PROJECT_CHARTER.md", root_desc, root_skip))
 
-    for c_path_str, c_desc in charter_sources:
+    for c_path_str, c_desc, skip_secs in charter_sources:
         try:
             raw_core = _extract_charter_core_sections(
-                Path(c_path_str).read_text(encoding="utf-8", errors="replace")
+                Path(c_path_str).read_text(encoding="utf-8", errors="replace"),
+                include_sec3_map=True,
+                max_sec3_bytes=1800,
+                skip_sections=skip_secs,
             )
         except Exception:
             continue
@@ -1642,17 +3030,21 @@ def build_charter_and_state_bundle(max_bytes: int = 44000) -> Tuple[str, bool]:
     )
     charter_bytes = len(charter_block.encode("utf-8"))
 
-    rem_for_state = max(8000, max_bytes - charter_bytes - 460)
+    rem_for_state = max(state_floor_bytes, max_bytes - charter_bytes - 460)
     sp = Path(state_path)
     state_oversized = False
     state_words = 0
     state_lines = 0
+    state_val_banner = ""
     if sp.is_file():
         try:
             s_full = sp.read_text(encoding="utf-8", errors="replace")
             s_raw = re.sub(r"<!--[\s\S]*?-->", "", s_full).strip()
-            state_words = len(s_raw.split())
+            s_val = validate_research_state_md(s_full)
+            state_words = s_val["word_count"]
             state_lines = len(s_full.splitlines())
+            if not s_val["ok"]:
+                state_val_banner = " | ⚠️ VALIDATOR VIOLATIONS: " + "; ".join(s_val["violations"][:3])
             state_capped, state_oversized = _utf8_line_truncate(s_raw, rem_for_state)
         except Exception:
             state_capped = "(Unable to read `RESEARCH_STATE.md`.)"
@@ -1667,15 +3059,16 @@ def build_charter_and_state_bundle(max_bytes: int = 44000) -> Tuple[str, bool]:
         )
     elif included_charters:
         charter_hdr = (
-            f"INLINED CHARTER CONSTRAINTS (100% of {', '.join(included_charters)} §1, §2, §4, §6; "
-            f"`Primary foundation: {primary_foundation}` — DO NOT re-read Charter §1/§2/§4/§6 unless checking §3 File Map)"
+            f"INLINED CHARTER CONSTRAINTS ({', '.join(included_charters)} §6, §1, §3 Map, §4, §2; "
+            f"`Primary foundation: {primary_foundation}`)"
         )
     else:
         charter_hdr = f"INLINED CHARTER CONSTRAINTS (`Primary foundation: {primary_foundation}`)"
 
     state_budget_hdr = (
-        f"INLINED `{state_path}` (currently {state_words} words, {state_lines} lines — "
-        f"budget <= 1,800w / 250L; DO NOT run shell wc / Measure-Object!)"
+        f"INLINED `{state_path}` (currently {state_words}w / {state_lines}L — "
+        f"cap <= 14 KB / 1,800w / 220w spine / <= 5 aux symbols / <= 2 links per §2 row{state_val_banner}; "
+        f"DO NOT run shell wc / Measure-Object!)"
     )
     bundle = (
         f"{charter_hdr}\n"
@@ -1710,13 +3103,26 @@ def discover_recent_kept_notes(limit: int = 4) -> List[Tuple[str, int]]:
             pass
 
     if len(found_rev) < limit:
+        non_cycle_meta_mds = {
+            "referee_audit.md",
+            "companion_parking.md",
+            "research_state.md",
+            "session_brief.md",
+            "idea_backlog.md",
+            "concept_guide.md",
+            "track_charter.md",
+            "project_charter.md",
+        }
         ndir = Path(notes_dir)
         if ndir.is_dir():
             md_files = sorted(
                 (
                     p
                     for p in ndir.glob("*.md")
-                    if p.is_file() and not p.name.startswith("_draft_")
+                    if p.is_file()
+                    and not p.name.startswith("_draft_")
+                    and not p.name.startswith("_tmp_")
+                    and p.name.lower() not in non_cycle_meta_mds
                 ),
                 key=lambda p: p.stat().st_mtime,
                 reverse=True,
@@ -1848,12 +3254,101 @@ def unpack_arxiv_eprint_bytes(
 
 
 _LATEX_INPUT_RE = re.compile(
-    r"^\s*\\(?:input|include)\s*(?:\{\s*([^}\s]+)\s*\}|([^\s%{}]+))",
+    r"^\s*\\(?:input|include|subfile)\s*(?:\{\s*([^}\s]+)\s*\}|([^\s%{}]+))",
     flags=re.MULTILINE,
 )
-_STY_MACRO_RE = re.compile(
-    r"^\s*\\(?:newcommand|renewcommand|providecommand|DeclareMathOperator|DeclareRobustCommand|def|let)\b[^\r\n]*$"
+_LATEX_IMPORT_RE = re.compile(
+    r"^\s*\\(?:sub)?import\*?\s*\{\s*([^}]*)\s*\}\s*\{\s*([^}\s]+)\s*\}",
+    flags=re.MULTILINE,
 )
+_MACRO_HEAD_RE = re.compile(
+    r"\\(?:newcommand|renewcommand|providecommand|DeclareMathOperator|DeclareRobustCommand)\*?|\\def\b"
+)
+
+
+def _extract_balanced_braces(text: str, open_idx: int) -> Tuple[str, int]:
+    """Return `(inner_text, close_idx)` for `{...}` starting at `open_idx`, respecting nested braces & `\\{`/`\\}` (`W4-9`)."""
+    n = len(text)
+    if open_idx < 0 or open_idx >= n or text[open_idx] != "{":
+        return "", open_idx
+    depth = 0
+    i = open_idx
+    while i < n:
+        ch = text[i]
+        if ch == "\\" and i + 1 < n:
+            i += 2
+            continue
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return text[open_idx + 1 : i], i
+        i += 1
+    return text[open_idx + 1 :], n - 1
+
+
+def _extract_multiline_latex_macros(src: str, max_macros: int = 180) -> List[str]:
+    """Extract balanced multi-line LaTeX macro definitions from `.sty` or preamble `.tex` (`W4-21a`)."""
+    # Strip full-line comments and unescaped inline comments first
+    clean_lines = [
+        re.sub(r"(?<!\\)%.*$", "", ln)
+        for ln in str(src or "").splitlines()
+        if not re.match(r"^\s*%", ln)
+    ]
+    cleaned = "\n".join(clean_lines)
+    macros: List[str] = []
+    seen: Set[str] = set()
+    n = len(cleaned)
+    pos = 0
+    while pos < n and len(macros) < max_macros:
+        m = _MACRO_HEAD_RE.search(cleaned, pos)
+        if not m:
+            break
+        start = m.start()
+        cur = m.end()
+        # Scan arguments: optional `{cmd}` / `\cmd`, optional `[n][default]`, and mandatory `{body}`
+        while cur < n and cleaned[cur] in " \t\r\n":
+            cur += 1
+        if m.group(0).startswith("\\def"):
+            # Skip `\cmd` and parameter text up to first `{`
+            brace_pos = cleaned.find("{", cur)
+            if brace_pos == -1 or brace_pos - start > 120:
+                pos = m.end()
+                continue
+            _, end_idx = _extract_balanced_braces(cleaned, brace_pos)
+            snippet = cleaned[start : end_idx + 1]
+            pos = end_idx + 1
+        else:
+            # 1st arg: `{ \cmd }` or `\cmd`
+            if cur < n and cleaned[cur] == "{":
+                _, cur = _extract_balanced_braces(cleaned, cur)
+                cur += 1
+            elif cur < n and cleaned[cur] == "\\":
+                cur += 1
+                while cur < n and (cleaned[cur].isalpha() or cleaned[cur] == "@"):
+                    cur += 1
+            # Optional bracket args `[2][default]`
+            for _ in range(2):
+                while cur < n and cleaned[cur] in " \t\r\n":
+                    cur += 1
+                if cur < n and cleaned[cur] == "[":
+                    close_br = cleaned.find("]", cur + 1)
+                    if close_br != -1 and close_br - cur < 80:
+                        cur = close_br + 1
+            while cur < n and cleaned[cur] in " \t\r\n":
+                cur += 1
+            if cur >= n or cleaned[cur] != "{":
+                pos = m.end()
+                continue
+            _, end_idx = _extract_balanced_braces(cleaned, cur)
+            snippet = cleaned[start : end_idx + 1]
+            pos = end_idx + 1
+        norm = re.sub(r"\s+", " ", snippet).strip()
+        if norm and len(norm) <= 420 and norm not in seen:
+            seen.add(norm)
+            macros.append(norm)
+    return macros
 
 
 def _strip_latex_comments_and_blobs(tex_src: str) -> str:
@@ -1875,7 +3370,6 @@ def _strip_latex_comments_and_blobs(tex_src: str) -> str:
     for raw_ln in cleaned.splitlines():
         if re.match(r"^\s*%", raw_ln):
             continue
-        # Strip unescaped trailing `%` comment
         ln = re.sub(r"(?<!\\)%.*$", "", raw_ln).rstrip()
         if not ln.strip():
             blank_run += 1
@@ -1888,7 +3382,7 @@ def _strip_latex_comments_and_blobs(tex_src: str) -> str:
 
 
 def flatten_arxiv_latex_bundle(files_map: Dict[str, str], max_chars: int = 450_000) -> str:
-    r"""Inline local `.sty` macro lines and `\input`/`\include` `.tex` files into one flat `.tex`."""
+    r"""Inline balanced multi-line `.sty` macros and `\input`/`\include`/`\subfile`/`\import` `.tex` files (`W4-21a`)."""
     if not files_map:
         return ""
     norm_map = {k.replace("\\", "/").lstrip("./"): v for k, v in files_map.items()}
@@ -1898,11 +3392,10 @@ def flatten_arxiv_latex_bundle(files_map: Dict[str, str], max_chars: int = 450_0
     seen_macros: Set[str] = set()
     for fname, content in sorted(norm_map.items()):
         if fname.lower().endswith(".sty"):
-            for ln in content.splitlines():
-                s = re.sub(r"(?<!\\)%.*$", "", ln).strip()
-                if s and _STY_MACRO_RE.match(s) and s not in seen_macros:
-                    seen_macros.add(s)
-                    macro_lines.append(s)
+            for m_str in _extract_multiline_latex_macros(content, max_macros=180):
+                if m_str not in seen_macros:
+                    seen_macros.add(m_str)
+                    macro_lines.append(m_str)
 
     tex_candidates = [
         k for k in norm_map if k.lower().endswith((".tex", ".ltx")) or "." not in Path(k).name
@@ -1944,6 +3437,17 @@ def flatten_arxiv_latex_bundle(files_map: Dict[str, str], max_chars: int = 450_0
         if cur_dir == ".":
             cur_dir = ""
 
+        def _sub_imp(m: Any) -> str:
+            imp_dir = (m.group(1) or "").strip().strip("\"'").replace("\\", "/").strip("/")
+            imp_file = (m.group(2) or "").strip()
+            combined = f"{imp_dir}/{imp_file}" if imp_dir else imp_file
+            resolved = _resolve_include(combined, cur_dir)
+            if resolved is None:
+                return m.group(0)
+            return f"\n% --- begin imported {resolved} ---\n" + _expand(
+                resolved, stack + (key,), depth + 1
+            ) + f"\n% --- end imported {resolved} ---\n"
+
         def _sub(m: Any) -> str:
             tok = (m.group(1) or m.group(2) or "").strip()
             resolved = _resolve_include(tok, cur_dir)
@@ -1953,7 +3457,8 @@ def flatten_arxiv_latex_bundle(files_map: Dict[str, str], max_chars: int = 450_0
                 resolved, stack + (key,), depth + 1
             ) + f"\n% --- end inlined {resolved} ---\n"
 
-        return _LATEX_INPUT_RE.sub(_sub, src)
+        step1 = _LATEX_IMPORT_RE.sub(_sub_imp, src)
+        return _LATEX_INPUT_RE.sub(_sub, step1)
 
     expanded = _expand(root_key, (), 0)
     header_macros = (
@@ -1980,6 +3485,12 @@ _ENV_NAMES_PRIMARY = (
     "defn",
     "conjecture",
     "question",
+    "observation",
+    "claim",
+    "fact",
+    "criterion",
+    "postulate",
+    "axiom",
 )
 _ENV_NAMES_SECONDARY = ("remark", "rem", "example", "ex")
 _ALL_OUTLINE_ENVS = _ENV_NAMES_PRIMARY + _ENV_NAMES_SECONDARY
@@ -1987,47 +3498,94 @@ _ENV_BEGIN_RE = re.compile(
     r"\\begin\{(" + "|".join(_ALL_OUTLINE_ENVS) + r")\*?\}(?:\[([^\]]*)\])?",
     flags=re.IGNORECASE,
 )
-_SEC_HEADING_RE = re.compile(
-    r"^\s*\\(section|subsection)\*?\{([^}\r\n]{1,140})\}",
+_SEC_CMD_RE = re.compile(
+    r"^\s*\\(section|subsection|paragraph)\*?(?:\[[^\]]*\])?\s*\{",
     flags=re.IGNORECASE,
 )
+_REVTEX_INLINE_HEADING_RE = re.compile(
+    r"^\s*(?:\{\\em\s+|\\(?:emph|textit|textbf)\s*\{)([^}\r\n]{2,110}?)(?:\.---|\.---|---|\.)\s*\}",
+    flags=re.IGNORECASE,
+)
+
+
+def _extract_command_arg_balanced(text: str, cmd_name: str, max_len: int = 240) -> str:
+    """Extract balanced `{...}` content of `\\<cmd_name>[opt]{...}` (`W4-9`)."""
+    m = re.search(rf"\\{re.escape(cmd_name)}\*?(?:\[[^\]]*\])?\s*\{{", text)
+    if not m:
+        return ""
+    inner, _ = _extract_balanced_braces(text, m.end() - 1)
+    cleaned = re.sub(r"\\(?:thanks|footnote|affiliation|email)\s*\{[^{}]*\}", "", inner)
+    cleaned = re.sub(r"\\and\b", ", ", cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    return cleaned[:max_len]
+
+
+def _extract_all_authors_balanced(head_chunk: str, max_len: int = 220) -> str:
+    authors: List[str] = []
+    pos = 0
+    while pos < len(head_chunk) and len(authors) < 8:
+        m = re.search(r"\\author\*?(?:\[[^\]]*\])?\s*\{", head_chunk[pos:])
+        if not m:
+            break
+        open_idx = pos + m.end() - 1
+        inner, close_idx = _extract_balanced_braces(head_chunk, open_idx)
+        pos = max(open_idx + 1, close_idx + 1)
+        cleaned = re.sub(r"\\(?:thanks|footnote|orcidlink|inst)\s*\{[^{}]*\}", "", inner)
+        cleaned = re.sub(r"\\and\b", ", ", cleaned)
+        cleaned = re.sub(r"\s+", " ", cleaned).strip(" ,")
+        if cleaned and cleaned not in authors:
+            authors.append(cleaned)
+    return ", ".join(authors)[:max_len]
 
 
 def extract_latex_outline_markdown(
     flat_tex: str,
     arxiv_id: str,
     flat_rel_path: str = "",
-    max_bytes: int = 4400,
+    max_bytes: int = 24_000,
 ) -> str:
-    """0-token pure-Python regex outline of sections & theorem/definition headers with line ranges."""
+    """0-token balanced-brace & `revtex4`/`PRL` LaTeX outline (`<= 24` KB default, `W4-9`, `U6.1`)."""
     lines = flat_tex.splitlines()
-    head_chunk = "\n".join(lines[:180])
-    m_title = re.search(r"\\title(?:\[[^\]]*\])?\{([^{}]{1,220})\}", head_chunk, flags=re.DOTALL)
-    title_clean = (
-        re.sub(r"\s+", " ", m_title.group(1)).strip() if m_title else f"arXiv:{arxiv_id}"
-    )
+    head_chunk = "\n".join(lines[:220])
+    title_clean = _extract_command_arg_balanced(head_chunk, "title", max_len=220) or f"arXiv:{arxiv_id}"
+    author_clean = _extract_all_authors_balanced(head_chunk, max_len=200)
 
     ptr_hint = (
         f"Read targeted 40-80 line slices from `{flat_rel_path}` via `read_file(StartLine=..., EndLine=...)`!"
         if flat_rel_path
-        else "Verbatim theorem/definition index extracted from arXiv LaTeX source."
+        else "Verbatim theorem/definition index extracted from LaTeX source."
     )
     hdr = [
-        f"# Verbatim LaTeX Outline — `arXiv:{arxiv_id}` ({title_clean})",
-        f"> {ptr_hint}",
-        "",
+        f"# Verbatim LaTeX Outline — `{arxiv_id}` ({title_clean})",
     ]
+    if author_clean:
+        hdr.append(f"**Authors:** {author_clean}")
+    hdr.extend([f"> {ptr_hint}", ""])
 
     entries: List[Tuple[bool, int, str]] = []
     n_lines = len(lines)
     i = 0
     while i < n_lines:
         ln = lines[i]
-        m_sec = _SEC_HEADING_RE.match(ln)
+        m_sec = _SEC_CMD_RE.match(ln)
         if m_sec:
-            lvl = "##" if m_sec.group(1).lower() == "section" else "###"
-            sec_title = re.sub(r"\s+", " ", m_sec.group(2)).strip()
-            entries.append((True, i + 1, f"{lvl} {sec_title} (`L{i + 1}`)"))
+            cmd_low = m_sec.group(1).lower()
+            lvl = "##" if cmd_low == "section" else ("###" if cmd_low == "subsection" else "####")
+            # Support balanced braces spanning 1-3 lines without truncating at nested `{...}` or `$`!
+            window = "\n".join(lines[i : min(n_lines, i + 4)])
+            brace_start = m_sec.end() - 1
+            raw_sec_title, _ = _extract_balanced_braces(window, brace_start)
+            sec_title = re.sub(r"\s+", " ", raw_sec_title).strip()[:160]
+            if sec_title:
+                entries.append((True, i + 1, f"{lvl} {sec_title} (`L{i + 1}`)"))
+            i += 1
+            continue
+
+        m_rev = _REVTEX_INLINE_HEADING_RE.match(ln)
+        if m_rev:
+            rev_title = re.sub(r"\s+", " ", m_rev.group(1)).strip()[:140]
+            if rev_title and len(rev_title) >= 3:
+                entries.append((True, i + 1, f"### {rev_title} (`L{i + 1}`)"))
             i += 1
             continue
 
@@ -2061,6 +3619,9 @@ def extract_latex_outline_markdown(
             end_ln = min(n_lines, j + 1)
             preview = re.sub(r"\\label\{[^}]*\}", "", " ".join(body_chunks))
             preview = re.sub(r"\s+", " ", preview).strip()[:210]
+            # Close any dangling odd `$` in preview so Markdown math rendering never breaks
+            if preview.count("$") % 2 == 1:
+                preview = preview.rsplit("$", 1)[0].rstrip() + "..."
             is_primary = env_raw.lower() in _ENV_NAMES_PRIMARY
             opt_str = f" [{opt_name}]" if opt_name else ""
             lbl_str = f" (`{found_label}`)" if found_label else ""
@@ -2073,7 +3634,6 @@ def extract_latex_outline_markdown(
             continue
         i += 1
 
-    # Keep primary theorems/definitions + section headers if outline exceeds byte cap
     selected_lines = [txt for _, _, txt in entries]
     body_txt = "\n".join(hdr + selected_lines) + "\n"
     if len(body_txt.encode("utf-8")) > max_bytes:
@@ -2083,78 +3643,183 @@ def extract_latex_outline_markdown(
     return capped
 
 
+def parse_arxiv_fetch_spec(raw_spec: str) -> Tuple[str, str, str]:
+    """Parse `"<arxiv_id_or_empty> | <first_author_surname> | <title_keywords>"` (`W4-16`)."""
+    s = str(raw_spec or "").strip()
+    if "|" in s:
+        parts = [p.strip() for p in s.split("|")]
+        raw_id = parts[0] if len(parts) >= 1 else ""
+        author = parts[1] if len(parts) >= 2 else ""
+        title_kw = parts[2] if len(parts) >= 3 else ""
+        ids = extract_arxiv_ids([raw_id])
+        return (ids[0] if ids else ""), author, title_kw
+    ids = extract_arxiv_ids([s])
+    return (ids[0] if ids else ""), "", ""
+
+
+def verify_tex_matches_author(flat_tex: str, expected_surname: str) -> bool:
+    """Confirm unpacked `.tex` header contains `<expected_surname>` (`W4-16`)."""
+    surname = re.sub(r"[^a-z]+", "", str(expected_surname or "").strip().lower())
+    if len(surname) < 3:
+        return True
+    head = "\n".join(str(flat_tex or "").splitlines()[:260]).lower()
+    return surname in head
+
+
+def resolve_arxiv_via_export_api(
+    author_surname: str, title_keywords: str, timeout: int = 8
+) -> Optional[Tuple[str, str, str]]:
+    """Query `https://export.arxiv.org/api/query` via stdlib XML (`0` LLM tokens, `W4-16`)."""
+    q_parts: List[str] = []
+    au_clean = re.sub(r"[^A-Za-z0-9 -]+", "", str(author_surname or "")).strip()
+    ti_words = [
+        re.sub(r"[^A-Za-z0-9]+", "", w)
+        for w in str(title_keywords or "").split()
+        if len(re.sub(r"[^A-Za-z0-9]+", "", w)) >= 3
+    ][:5]
+    if au_clean:
+        q_parts.append(f'au:"{au_clean}"')
+    for tw in ti_words:
+        q_parts.append(f"all:{tw}")
+    if not q_parts:
+        return None
+    query_str = " AND ".join(q_parts)
+    url = (
+        "https://export.arxiv.org/api/query?"
+        + urllib.parse.urlencode({"search_query": query_str, "max_results": 3})
+    )
+    req = urllib.request.Request(
+        url,
+        headers={"User-Agent": f"MachinaPonens/{MP_VERSION} (academic theorem outline indexer)"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            xml_bytes = resp.read(500_000)
+        root = ET.fromstring(xml_bytes)
+        ns = {"atom": "http://www.w3.org/2005/Atom"}
+        for entry in root.findall("atom:entry", ns):
+            id_el = entry.find("atom:id", ns)
+            title_el = entry.find("atom:title", ns)
+            authors_el = entry.findall("atom:author/atom:name", ns)
+            raw_id_url = id_el.text.strip() if (id_el is not None and id_el.text) else ""
+            ids = extract_arxiv_ids([raw_id_url])
+            if not ids:
+                continue
+            aid = ids[0]
+            first_au = authors_el[0].text.strip() if authors_el and authors_el[0].text else au_clean
+            title_txt = re.sub(r"\s+", " ", (title_el.text or "")).strip() if title_el is not None else ""
+            if au_clean and authors_el:
+                all_au = " ".join((a.text or "").lower() for a in authors_el)
+                if au_clean.lower() not in all_au:
+                    continue
+            return aid, first_au, title_txt
+    except Exception:
+        return None
+    return None
+
+
 def fetch_and_index_arxiv_preprints(
-    arxiv_ids: List[str],
+    arxiv_specs: List[str],
     permanent_notes_map: Optional[Dict[str, str]] = None,
-    max_fetch: int = 2,
+    max_fetch: int = 4,
 ) -> Tuple[List[str], Set[Path]]:
-    """Fetch whitelisted `arxiv.org` `/e-print/<id>` source -> flat `.tex` + 0-token regex outline."""
+    """Fetch `arxiv.org` `/e-print/<id>` -> persistent gitignored `references/arxiv_tex/` + permanent `24` KB `references/notes/*_outline.md` (`U6`, `W4-16`)."""
     perm_map = permanent_notes_map or {}
     summaries: List[str] = []
     preserved: Set[Path] = set()
     ref_notes_dir = Path("references/notes")
+    arxiv_tex_dir = Path("references/arxiv_tex")
+    seen_ids: Set[str] = set()
 
-    for aid in extract_arxiv_ids(arxiv_ids)[:max_fetch]:
+    fetched_count = 0
+    for raw_spec in (arxiv_specs or []):
+        if fetched_count >= max_fetch:
+            break
+        aid, exp_author, exp_title = parse_arxiv_fetch_spec(raw_spec)
+        if not aid and (exp_author or exp_title):
+            resolved = resolve_arxiv_via_export_api(exp_author, exp_title)
+            if resolved:
+                aid, res_author, _ = resolved
+                if not exp_author:
+                    exp_author = res_author.split()[-1] if res_author else ""
+                wlog(f"Resolved arXiv ID via export.arxiv.org API: {exp_author} -> arXiv:{aid}")
+        if not aid:
+            continue
+        base_key = re.sub(r"v\d+$", "", aid.lower())
+        if base_key in seen_ids:
+            continue
+        seen_ids.add(base_key)
+
         safe_id = _safe_arxiv_slug(aid)
-        flat_rel = f"{checks_dir}/_tmp_arxiv_{safe_id}_flat.tex"
-        tmp_outline_rel = f"{checks_dir}/_tmp_arxiv_{safe_id}_outline.md"
-        perm_outline_rel = perm_map.get(aid, "")
+        flat_rel = f"references/arxiv_tex/{safe_id}_flat.tex"
+        if aid in perm_map:
+            perm_outline_rel = perm_map[aid]
+        else:
+            au_tag = re.sub(r"[^A-Za-z0-9]+", "", exp_author.capitalize())[:18] if exp_author else ""
+            stem_tag = f"{au_tag}_arXiv_{safe_id}" if au_tag else f"arXiv_{safe_id}"
+            perm_outline_rel = f"references/notes/{stem_tag}_outline.md"
 
-        # Reuse already-cached permanent outline on disk if present and no flat slice needed at startup
-        if perm_outline_rel and Path(perm_outline_rel).is_file():
+        if Path(perm_outline_rel).is_file() and Path(flat_rel).is_file():
             summaries.append(
-                f"- `arXiv:{aid}`: permanent outline already cached at `{perm_outline_rel}`."
+                f"- `arXiv:{aid}`: permanent outline `{perm_outline_rel}` + persistent `.tex` `{flat_rel}` already cached."
             )
+            fetched_count += 1
             continue
 
-        eprint_url = f"https://arxiv.org/e-print/{aid}"
-        req = urllib.request.Request(
-            eprint_url,
-            headers={"User-Agent": "MachinaPonens/0.4.8 (academic theorem outline indexer)"},
-        )
-        raw_data = b""
-        try:
-            with urllib.request.urlopen(req, timeout=12) as resp:
-                raw_data = resp.read(15_000_001)
-        except Exception as exc:
-            log(f"arXiv e-print fetch skipped for {aid}: {str(exc)[:100]}")
-            continue
+        def _download_eprint(target_aid: str) -> Tuple[str, bytes, Dict[str, str]]:
+            eprint_url = f"https://arxiv.org/e-print/{target_aid}"
+            req = urllib.request.Request(
+                eprint_url,
+                headers={"User-Agent": f"MachinaPonens/{MP_VERSION} (academic theorem outline indexer)"},
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=12) as resp:
+                    raw_d = resp.read(15_000_001)
+            except Exception as exc:
+                wlog(f"arXiv e-print fetch skipped for {target_aid}: {str(exc)[:100]}")
+                return "error", b"", {}
+            if len(raw_d) > 15_000_000:
+                wlog(f"arXiv e-print {target_aid} > 15 MB; skipping auto-unpack")
+                return "too_large", b"", {}
+            return unpack_arxiv_eprint_bytes(raw_d)
 
-        if len(raw_data) > 15_000_000:
-            log(f"arXiv e-print {aid} > 15 MB; skipping auto-unpack")
-            continue
+        kind, pdf_bytes, files_map = _download_eprint(aid)
+        flat_tex = flatten_arxiv_latex_bundle(files_map) if (kind == "latex" and files_map) else ""
 
-        kind, pdf_bytes, files_map = unpack_arxiv_eprint_bytes(raw_data)
-        if kind == "latex" and files_map:
-            flat_tex = flatten_arxiv_latex_bundle(files_map)
-            if flat_tex.strip():
-                fp = Path(flat_rel)
-                fp.parent.mkdir(parents=True, exist_ok=True)
-                with fp.open("w", encoding="utf-8", newline="\n") as f:
-                    f.write(flat_tex)
-                preserved.add(fp)
-
-                outline_md = extract_latex_outline_markdown(
-                    flat_tex, aid, flat_rel_path=flat_rel
+        # Verify unpacked author surname against requested metadata; re-resolve via export.arxiv.org API on mismatch (`W4-16`)
+        if exp_author and (not flat_tex.strip() or not verify_tex_matches_author(flat_tex, exp_author)):
+            resolved = resolve_arxiv_via_export_api(exp_author, exp_title)
+            if resolved and resolved[0].lower() != aid.lower():
+                wlog(
+                    f"arXiv:{aid} did not match author '{exp_author}'; corrected via export.arxiv.org -> arXiv:{resolved[0]}"
                 )
-                op = Path(tmp_outline_rel)
-                with op.open("w", encoding="utf-8", newline="\n") as f:
-                    f.write(outline_md)
-                preserved.add(op)
+                aid = resolved[0]
+                safe_id = _safe_arxiv_slug(aid)
+                flat_rel = f"references/arxiv_tex/{safe_id}_flat.tex"
+                au_tag = re.sub(r"[^A-Za-z0-9]+", "", exp_author.capitalize())[:18]
+                perm_outline_rel = perm_map.get(aid) or f"references/notes/{au_tag}_arXiv_{safe_id}_outline.md"
+                kind, pdf_bytes, files_map = _download_eprint(aid)
+                flat_tex = flatten_arxiv_latex_bundle(files_map) if (kind == "latex" and files_map) else ""
 
-                if perm_outline_rel:
-                    ref_notes_dir.mkdir(parents=True, exist_ok=True)
-                    perm_md = extract_latex_outline_markdown(flat_tex, aid, flat_rel_path="")
-                    with Path(perm_outline_rel).open("w", encoding="utf-8", newline="\n") as f:
-                        f.write(perm_md)
-                    summaries.append(
-                        f"- `arXiv:{aid}`: unpacked LaTeX source (`{flat_rel}`) + permanent theorem outline `{perm_outline_rel}` (read `{perm_outline_rel}` first, then targeted `StartLine`-`EndLine` slices of `{flat_rel}`!)."
-                    )
-                else:
-                    summaries.append(
-                        f"- `arXiv:{aid}`: unpacked LaTeX source (`{flat_rel}`) + 0-token theorem outline `{tmp_outline_rel}` (read `{tmp_outline_rel}` first, then targeted 40-80 line slices of `{flat_rel}` — zero binary PDF overhead!)."
-                    )
-                continue
+        if kind == "latex" and flat_tex.strip():
+            arxiv_tex_dir.mkdir(parents=True, exist_ok=True)
+            ensure_arxiv_tex_gitignored()
+            fp = Path(flat_rel)
+            with fp.open("w", encoding="utf-8", newline="\n") as f:
+                f.write(flat_tex)
+
+            ref_notes_dir.mkdir(parents=True, exist_ok=True)
+            outline_md = extract_latex_outline_markdown(
+                flat_tex, f"arXiv:{aid}", flat_rel_path=flat_rel, max_bytes=24_000
+            )
+            with Path(perm_outline_rel).open("w", encoding="utf-8", newline="\n") as f:
+                f.write(outline_md)
+            summaries.append(
+                f"- `arXiv:{aid}`: permanent 24 KB theorem outline `{perm_outline_rel}` + persistent flat `.tex` `{flat_rel}` "
+                "(read outline FIRST, then targeted 40-80L `StartLine`-`EndLine` slices of the `.tex`!)."
+            )
+            fetched_count += 1
+            continue
 
         if kind == "pdf" and pdf_bytes:
             sz_mb = len(pdf_bytes) / (1024.0 * 1024.0)
@@ -2165,14 +3830,51 @@ def fetch_and_index_arxiv_preprints(
                 pp.write_bytes(pdf_bytes)
                 preserved.add(pp)
                 summaries.append(
-                    f"- `arXiv:{aid}`: PDF-only submission (`{sz_mb:.1f} MB`, `<= 2.5 MB`) saved to `{tmp_pdf_rel}` (if read via `read_file`, cache a 15-line theorem digest in `references/notes/` immediately)."
+                    f"- `arXiv:{aid}`: PDF-only submission (`{sz_mb:.1f} MB`, `<= 2.5 MB`) saved to `{tmp_pdf_rel}` "
+                    "(if read via `read_file`, cache a 15-line digest in `references/notes/` immediately)."
                 )
             else:
                 summaries.append(
-                    f"- `arXiv:{aid}`: PDF-only submission (`{sz_mb:.1f} MB > 2.5 MB`); skipped raw PDF caching to avoid 100k-token multimodal context blowup."
+                    f"- `arXiv:{aid}`: PDF-only submission (`{sz_mb:.1f} MB > 2.5 MB`); skipped raw PDF caching."
                 )
+            fetched_count += 1
 
     return summaries, preserved
+
+
+def index_local_charter_tex_manuscripts_on_startup() -> List[Tuple[str, str]]:
+    """Auto-generate `24` KB local `.tex` outlines for Charter §3 manuscripts (`U7.2`, `U24`)."""
+    outlines_created: List[Tuple[str, str]] = []
+    tex_rels = detect_unvetted_tex_in_charter()
+    if not tex_rels:
+        return outlines_created
+    ref_notes_dir = Path("references/notes")
+    for rel_t in tex_rels:
+        tp = Path(rel_t)
+        if not tp.is_file():
+            continue
+        try:
+            raw_tex = tp.read_text(encoding="utf-8", errors="replace")
+            stem_clean = re.sub(r"[^A-Za-z0-9_-]+", "_", tp.stem)[:48].strip("_") or "manuscript"
+            out_rel = f"references/notes/{stem_clean}_local_outline.md"
+            out_path = Path(out_rel)
+            # Refresh if missing or source `.tex` is newer than cached outline
+            if not out_path.is_file() or tp.stat().st_mtime > out_path.stat().st_mtime:
+                flat = _strip_latex_comments_and_blobs(raw_tex)
+                md = extract_latex_outline_markdown(
+                    flat, f"Local:{rel_t}", flat_rel_path=rel_t, max_bytes=24_000
+                )
+                ref_notes_dir.mkdir(parents=True, exist_ok=True)
+                with out_path.open("w", encoding="utf-8", newline="\n") as f:
+                    f.write(md)
+                outlines_created.append((stem_clean, md))
+            else:
+                outlines_created.append((stem_clean, out_path.read_text(encoding="utf-8", errors="replace")))
+        except Exception:
+            pass
+    if outlines_created:
+        init_or_update_audit_ledger(local_tex_outlines=outlines_created)
+    return outlines_created
 
 
 def _parse_paper_stem_key(raw_stem: str) -> Tuple[str, str, str]:
@@ -2609,14 +4311,12 @@ def sanitize_legacy_literature_md() -> Tuple[int, Dict[str, str]]:
         kept_sec1: List[str] = []
         for ln in lines[sec1_idx + 1 : end1]:
             s = ln.strip()
-            is_unchecked_bullet = bool(
-                re.match(r"^[-*]\s*\[\s*\]\s+", s)
-                or (
-                    re.match(r"^(?:[-*]|\d+\.)\s+\*\*", s)
-                    and not re.match(r"^[-*]\s*\[[xX]\]", s)
-                )
+            # Sweep BOTH checked `- [x]` and unchecked `- [ ]` / numbered free `arXiv:` bullets out of §1 (`W4-5.1`)
+            is_bullet = bool(
+                re.match(r"^[-*]\s*(?:\[[xX\s]\]\s*)?", s)
+                or re.match(r"^\d+\.\s+", s)
             )
-            aids = extract_arxiv_ids([s]) if is_unchecked_bullet else []
+            aids = extract_arxiv_ids([s]) if is_bullet else []
             if aids:
                 aid = aids[0]
                 author, yr, title_tok, _ = _extract_citation_dedup_key(s)
@@ -2625,7 +4325,7 @@ def sanitize_legacy_literature_md() -> Tuple[int, Dict[str, str]]:
                 clean_stem = re.sub(r"[^A-Za-z0-9_-]+", "_", stem)[:48].strip("_")
                 perm_rel = f"references/notes/{clean_stem}_outline.md"
                 swept_arxiv_targets[aid] = perm_rel
-                cleaned_item = re.sub(r"^([-*])\s*\[\s*\]\s+", r"\1 ", s)
+                cleaned_item = re.sub(r"^([-*])\s*\[[xX\s]\]\s+", r"\1 ", s)
                 cleaned_item = re.sub(r"\s*[—-]\s*\*?Why needed:\*?.*$", "", cleaned_item, flags=re.IGNORECASE).strip()
                 swept_entries.append(
                     f"{cleaned_item[:210]} — `[OPEN-ACCESS ARXIV — AUTO-INDEXED]` (`arXiv:{aid}`)."
@@ -2660,6 +4360,81 @@ def sanitize_legacy_literature_md() -> Tuple[int, Dict[str, str]]:
         except Exception:
             return 0, {}
     return len(swept_entries), swept_arxiv_targets
+
+
+def sync_session_brief_pdfs_to_literature(
+    brief_rel: str, extra_pdfs: Iterable[str] = ()
+) -> int:
+    """Parse `SESSION_BRIEF.md` §4 paywalled PDFs + `SYNTH_SCHEMA["requested_pdfs"]` -> dedup into `LITERATURE.md` §1 (`W4-5.2`)."""
+    collected: List[str] = [str(x).strip() for x in (extra_pdfs or []) if str(x).strip()]
+    bp = Path(brief_rel)
+    if bp.is_file():
+        try:
+            in_sec4 = False
+            for ln in bp.read_text(encoding="utf-8", errors="replace").splitlines():
+                s = ln.strip()
+                if s.startswith("## "):
+                    in_sec4 = bool(
+                        re.search(r"paywalled|requested\s+pdfs?|##\s+4\.", s, flags=re.IGNORECASE)
+                    )
+                    continue
+                if in_sec4 and re.match(r"^(?:[-*]|\d+\.)\s+", s):
+                    item = re.sub(r"^(?:[-*]|\d+\.)\s*(?:\[\s*\]\s*)?", "", s).strip()
+                    if item and not item.lower().startswith(("none", "no paywalled")):
+                        collected.append(item)
+        except Exception:
+            pass
+    if not collected:
+        return 0
+    lit_path = Path("references/LITERATURE.md")
+    lit_path.parent.mkdir(parents=True, exist_ok=True)
+    if not lit_path.is_file():
+        lit_path.write_text(
+            "# Cached Literature Index (`references/LITERATURE.md`)\n\n"
+            "## 1. Paywalled / Institutional-Access PDFs Only (Free arXiv Preprints Are Fetched Automatically)\n\n"
+            "## 2. Compact Cached Papers Index (1 Line `<= 250` Chars per Paper)\n",
+            encoding="utf-8",
+        )
+    try:
+        lines = lit_path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except Exception:
+        return 0
+    sec1_idx = None
+    sec2_idx = None
+    for idx, ln in enumerate(lines):
+        s = ln.strip()
+        if s.startswith("## "):
+            if sec1_idx is None and re.search(r"requested\s+pdfs?|paywalled|missing\s+pdfs?", s, flags=re.IGNORECASE):
+                sec1_idx = idx
+            elif sec1_idx is not None and sec2_idx is None:
+                sec2_idx = idx
+    if sec1_idx is None:
+        return 0
+    end1 = sec2_idx if sec2_idx is not None else len(lines)
+    existing_sec1 = [
+        re.sub(r"^[-*]\s*(?:\[[xX\s]\]\s*)?", "", ln.strip())
+        for ln in lines[sec1_idx + 1 : end1]
+        if re.match(r"^\s*(?:[-*]|\d+\.)\s+", ln)
+    ]
+    merged = normalize_requested_pdf_list(existing_sec1, collected)
+    # Find strictly newly added entries relative to `existing_sec1`
+    existing_norm = normalize_requested_pdf_list(existing_sec1, [])
+    existing_keys = {_extract_citation_dedup_key(x)[:3] for x in existing_norm}
+    new_lines: List[str] = []
+    for item in merged:
+        k3 = _extract_citation_dedup_key(item)[:3]
+        if item not in existing_norm and (not (k3[0] and k3[1]) or k3 not in existing_keys):
+            new_lines.append(f"- [ ] {item}")
+            existing_keys.add(k3)
+    if not new_lines:
+        return 0
+    updated_lines = lines[:end1] + new_lines + [""] + lines[end1:]
+    try:
+        with lit_path.open("w", encoding="utf-8", newline="\n") as f:
+            f.write("\n".join(updated_lines).rstrip() + "\n")
+        return len(new_lines)
+    except Exception:
+        return 0
 
 
 def build_literature_digest() -> str:
@@ -2791,13 +4566,18 @@ def build_open_backlog_digest(max_chars: int = 1500) -> str:
 
 def build_testbed_hint() -> str:
     tb = Path(checks_dir) / "testbed.py"
+    if not tb.is_file() and track and track_root != ".":
+        leg = Path(track_root) / "checks" / "testbed.py"
+        if leg.is_file():
+            tb = leg
     if tb.is_file():
         try:
             lc = len(tb.read_text(encoding="utf-8", errors="replace").splitlines())
         except Exception:
             lc = 0
-        return f"`{checks_dir}/testbed.py` (`{lc}L <= 250L` reusable stdlib helpers — import in discovery/verifier scripts!)"
-    return f"`{checks_dir}/testbed.py` (optional `<= 250L` reusable stdlib helper module)"
+        tb_rel = str(tb).replace("\\", "/")
+        return f"`{tb_rel}` (`{lc}L <= 300L` executable invariant & helper testbed — import and run in discovery/verifier scripts!)"
+    return f"`{checks_dir}/testbed.py` (`<= 300L` reusable stdlib invariant & helper module — create when Charter §3 defines baseline benchmarks)"
 
 
 def extract_default_focal_target(
@@ -2936,62 +4716,478 @@ def is_python_pid_alive(pid: int) -> bool:
         return False
 
 
-lock_conflict_pid = None
-if not cwd_guard_failed and lock_path.exists():
-    try:
-        lock_data = json.loads(lock_path.read_text(encoding="utf-8"))
-        old_pid = int(lock_data.get("pid", 0))
-        old_ts = float(lock_data.get("started_at", 0.0))
-        if (
-            old_pid != os.getpid()
-            and is_python_pid_alive(old_pid)
-            and (time.time() - old_ts) < 21600.0
-        ):
-            lock_conflict_pid = old_pid
-        else:
-            lock_path.unlink(missing_ok=True)
-    except Exception:
+# ---------------------------------------------------------------------------
+# Top-Level JSON Schemas & Shared Cognitive Rules (v0.5.0 — directly testable)
+# ---------------------------------------------------------------------------
+NOVELTY_ENUM = [
+    "KNOWN_BACKGROUND",
+    "TRIVIAL_REPACKAGING",
+    "PROVISIONAL_UNREAD",
+    "NONTRIVIAL_BRIDGE",
+    "SHARPENS_PRIOR_ART",
+    "GENUINELY_NEW",
+]
+FRAMEWORK_ROLE_ENUM = [
+    "DECORATIVE_PORT",
+    "CONSTRUCTIVE_ONLY",
+    "LOAD_BEARING_CLASSICAL",
+    "UNIFYING_CONCEPT",
+    "NOT_APPLICABLE",
+]
+AMBIENT_CHANGE_ENUM = [
+    "CHARTER_NATIVE",
+    "DOWNWARD_DROP",
+    "CHARTER_PROTOTYPE",
+    "HORIZONTAL_EXTENSION",
+]
+
+TWO_SIDED_SEARCH_WEB_RULE = (
+    "TWO-SIDED BIBLIOGRAPHIC `search_web` PROTOCOL (`W4-8` — MANDATORY!): "
+    "(1) **FORBIDDEN:** Boolean `OR`/`AND` keyword chains (`\"A\" OR \"B\"`) AND `Yes/No` mathematical truth questions "
+    "(`\"Does every...\"`, `\"Is it true that...\"`, which cause grounded search LLMs to improvise false proofs!). "
+    "(2) **REQUIRED:** Concise natural-language **paper-retrieval requests** naming complementary neighboring-field "
+    "vocabularies separately (*\"Which papers and authors in [neighboring field] characterize or construct [object / "
+    "inequality / threshold], including 2018-2026 follow-ups?\"*) plus targeted author/title lookup. "
+    "(3) **EPISTEMIC GUARD:** Use `search_web` summaries STRICTLY to identify titles, authors, years, and `arXiv:` IDs "
+    "(then fetch the `.tex` outline via `arxiv_ids_to_fetch`!). NEVER trust or cite a proof, disproof, or formula "
+    "improvised inside the `search_web` summary text itself."
+)
+
+PITCH_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "angle": {"type": "string"},
+        "headline_question": {"type": "string"},
+        "ambient_change_kind": {"type": "string", "enum": AMBIENT_CHANGE_ENUM},
+        "concrete_obstruction_or_toy_failure": {"type": "string"},
+        "mechanism_in_two_plain_sentences": {"type": "string"},
+        "minimal_ambient_drop_check": {"type": "string"},
+        "classical_statement_after_peeling": {"type": "string"},
+        "candidate_theorem_or_reduction": {"type": "string"},
+        "proposed_title": {"type": "string"},
+        "bonus_side_leads": {"type": "array", "items": {"type": "string"}},
+        "blocked_on_human": {"type": "boolean"},
+    },
+    "required": [
+        "angle",
+        "headline_question",
+        "ambient_change_kind",
+        "concrete_obstruction_or_toy_failure",
+        "mechanism_in_two_plain_sentences",
+        "minimal_ambient_drop_check",
+        "classical_statement_after_peeling",
+        "candidate_theorem_or_reduction",
+        "proposed_title",
+        "bonus_side_leads",
+        "blocked_on_human",
+    ],
+}
+
+PI_CRITIC_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "desugared_queries_and_hits": {"type": "array", "items": {"type": "string"}},
+        "arxiv_ids_to_fetch": {"type": "array", "items": {"type": "string"}},
+        "gate_audit_summary": {"type": "string"},
+        "selected_angle": {"type": "string"},
+        "headline_question": {"type": "string"},
+        "ambient_change_kind": {"type": "string", "enum": AMBIENT_CHANGE_ENUM},
+        "single_theorem_contract": {"type": "string"},
+        "pi_pushbacks": {"type": "array", "items": {"type": "string"}},
+        "deferred_leads": {"type": "array", "items": {"type": "string"}},
+        "requested_pdfs": {"type": "array", "items": {"type": "string"}},
+    },
+    "required": [
+        "desugared_queries_and_hits",
+        "arxiv_ids_to_fetch",
+        "gate_audit_summary",
+        "selected_angle",
+        "headline_question",
+        "ambient_change_kind",
+        "single_theorem_contract",
+        "pi_pushbacks",
+        "deferred_leads",
+        "requested_pdfs",
+    ],
+}
+
+EXPLORER_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "angle": {"type": "string"},
+        "node_name": {"type": "string"},
+        "status": {
+            "type": "string",
+            "enum": ["completed", "stalled", "blocked_on_human", "session_complete"],
+        },
+        "draft_path": {"type": "string"},
+        "top_level_theorem_count": {"type": "integer"},
+        "used_hypotheses_audit": {"type": "string"},
+        "delicate_step_to_check": {"type": "string"},
+        "verifier_scope": {"type": "string"},
+        "closed_backlog_items": {"type": "array", "items": {"type": "string"}},
+        "summary": {"type": "string"},
+        "deferred_leads": {"type": "array", "items": {"type": "string"}},
+        "requested_pdfs": {"type": "array", "items": {"type": "string"}},
+        "escalate_to_carbon": {"type": "boolean"},
+        "escalation_reason": {"type": "string"},
+    },
+    "required": [
+        "angle",
+        "node_name",
+        "status",
+        "draft_path",
+        "top_level_theorem_count",
+        "used_hypotheses_audit",
+        "delicate_step_to_check",
+        "verifier_scope",
+        "closed_backlog_items",
+        "summary",
+        "deferred_leads",
+        "requested_pdfs",
+        "escalate_to_carbon",
+        "escalation_reason",
+    ],
+}
+
+REFEREE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "what_survives_removing_wrapper": {"type": "string"},
+        "scope_boundary_caveat": {"type": "string"},
+        "top_level_theorem_count": {"type": "integer"},
+        "unbundled_clause_count": {"type": "integer"},
+        "ambient_change_kind": {"type": "string", "enum": AMBIENT_CHANGE_ENUM},
+        "uses_extra_set_axioms_beyond_charter": {"type": "boolean"},
+        "relies_on_unconceptualized_numerical_certificate": {"type": "boolean"},
+        "tautology_clause_detected": {"type": "boolean"},
+        "hostile_rejection_case": {"type": "string"},
+        "clean_slug": {"type": "string"},
+        "rigor_verdict": {
+            "type": "string",
+            "enum": ["VERIFIED", "MINOR_ERRATA", "GAP", "REFUTED"],
+        },
+        "clarity_verdict": {
+            "type": "string",
+            "enum": ["CRISP", "NEEDS_RECAST", "SLOP_DISCARD"],
+        },
+        "novelty_verdict": {"type": "string", "enum": NOVELTY_ENUM},
+        "framework_role": {"type": "string", "enum": FRAMEWORK_ROLE_ENUM},
+        "retired_formulations": {"type": "array", "items": {"type": "string"}},
+        "closed_backlog_items": {"type": "array", "items": {"type": "string"}},
+        "audit_ledger_updates": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "section_id": {"type": "string"},
+                    "claim_label": {"type": "string"},
+                    "line_range": {"type": "string"},
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "UNVETTED",
+                            "VERIFIED_INTACT",
+                            "PROSE_SCOPE_TIGHTENED",
+                            "PROOF_GAP_REPAIRED",
+                            "REFUTED",
+                        ],
+                    },
+                },
+                "required": ["section_id", "claim_label", "line_range", "status"],
+            },
+        },
+        "reconcile_charter_hypothesis_refutation": {"type": "string"},
+        "sore_thumbs_and_hypotheses": {"type": "string"},
+        "gaps_or_counterexamples": {"type": "string"},
+        "requested_pdfs": {"type": "array", "items": {"type": "string"}},
+        "escalate_to_carbon": {"type": "boolean"},
+        "carbon_prompt_brief": {"type": "string"},
+        "next_cycle_focal_tension": {"type": "string"},
+        "takeaway": {"type": "string"},
+        "chat_update": {"type": "string"},
+        "should_stop_session": {"type": "boolean"},
+    },
+    "required": [
+        "what_survives_removing_wrapper",
+        "scope_boundary_caveat",
+        "top_level_theorem_count",
+        "unbundled_clause_count",
+        "ambient_change_kind",
+        "uses_extra_set_axioms_beyond_charter",
+        "relies_on_unconceptualized_numerical_certificate",
+        "tautology_clause_detected",
+        "hostile_rejection_case",
+        "clean_slug",
+        "rigor_verdict",
+        "clarity_verdict",
+        "novelty_verdict",
+        "framework_role",
+        "retired_formulations",
+        "closed_backlog_items",
+        "audit_ledger_updates",
+        "reconcile_charter_hypothesis_refutation",
+        "sore_thumbs_and_hypotheses",
+        "gaps_or_counterexamples",
+        "requested_pdfs",
+        "escalate_to_carbon",
+        "carbon_prompt_brief",
+        "next_cycle_focal_tension",
+        "takeaway",
+        "chat_update",
+        "should_stop_session",
+    ],
+}
+
+META_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "desugared_prior_art_and_peeling_checks": {"type": "array", "items": {"type": "string"}},
+        "health_assessment": {
+            "type": "string",
+            "enum": ["PRODUCTIVE", "PIVOT_RECOMMENDED", "STOP_EARLY"],
+        },
+        "updated_mode": {"type": "string", "enum": ["balanced", "explore", "deepen", "unify"]},
+        "updated_strategy": {"type": "string", "enum": ["standard", "tournament"]},
+        "updated_direction": {"type": "string"},
+        "substance_verdict": {"type": "string"},
+        "plain_english_summary": {"type": "string"},
+        "requested_pdfs": {"type": "array", "items": {"type": "string"}},
+        "escalate_to_carbon": {"type": "boolean"},
+        "carbon_escalation_kind": {"type": "string", "enum": ["proof_crux", "concept_unify"]},
+        "carbon_node_name": {"type": "string"},
+        "carbon_prompt_brief": {"type": "string"},
+    },
+    "required": [
+        "desugared_prior_art_and_peeling_checks",
+        "health_assessment",
+        "updated_mode",
+        "updated_strategy",
+        "updated_direction",
+        "substance_verdict",
+        "plain_english_summary",
+        "requested_pdfs",
+        "escalate_to_carbon",
+        "carbon_escalation_kind",
+        "carbon_node_name",
+        "carbon_prompt_brief",
+    ],
+}
+
+CAMPAIGN_REFEREE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "campaign_verdict": {
+            "type": "string",
+            "enum": [
+                "GENUINE_CONCEPTUAL_ADVANCE",
+                "SOLID_TECHNICAL_PROGRESS",
+                "COMBINATORIAL_DRIFT",
+                "SPINE_REGRESSION_DETECTED",
+                "DECORATIVE_REPACKAGING",
+            ],
+        },
+        "manuscript_section_broken": {"type": "string"},
+        "invalidated_notes": {"type": "array", "items": {"type": "string"}},
+        "axiom_independence_and_demotions": {"type": "string"},
+        "machinery_necessity_verdict": {"type": "string"},
+        "fragile_seams_and_human_checklist": {"type": "string"},
+        "freeze_drift_basin": {"type": "string"},
+        "reconcile_charter_hypothesis_refutation": {"type": "string"},
+        "preempt_next_direction": {"type": "string"},
+        "request_carbon_kind": {
+            "type": "string",
+            "enum": ["none", "proof_crux", "concept_unify"],
+        },
+        "carbon_brief": {"type": "string"},
+        "stop_early": {"type": "boolean"},
+        "independent_referee_critique": {"type": "string"},
+    },
+    "required": [
+        "campaign_verdict",
+        "manuscript_section_broken",
+        "invalidated_notes",
+        "axiom_independence_and_demotions",
+        "machinery_necessity_verdict",
+        "fragile_seams_and_human_checklist",
+        "freeze_drift_basin",
+        "reconcile_charter_hypothesis_refutation",
+        "preempt_next_direction",
+        "request_carbon_kind",
+        "carbon_brief",
+        "stop_early",
+        "independent_referee_critique",
+    ],
+}
+
+PRIOR_ART_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "audited_claims": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "cycle_id": {"type": "string"},
+                    "claim": {"type": "string"},
+                    "desugared_core": {"type": "string"},
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "KNOWN_RECOVERED",
+                            "TRIVIAL_REPACKAGING",
+                            "EXTENDS_PRIOR_ART",
+                            "NONTRIVIAL_BRIDGE",
+                            "NEEDS_PRIOR_ART_CHECK",
+                            "APPARENTLY_NEW",
+                        ],
+                    },
+                    "recommended_novelty_verdict": {"type": "string", "enum": NOVELTY_ENUM},
+                    "citation_and_delta": {"type": "string"},
+                },
+                "required": [
+                    "cycle_id",
+                    "claim",
+                    "desugared_core",
+                    "status",
+                    "recommended_novelty_verdict",
+                    "citation_and_delta",
+                ],
+            },
+        },
+        "requested_pdfs": {"type": "array", "items": {"type": "string"}},
+        "summary_note": {"type": "string"},
+    },
+    "required": ["audited_claims", "requested_pdfs", "summary_note"],
+}
+
+SYNTH_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "brief_path": {"type": "string"},
+        "backlog_updated": {"type": "boolean"},
+        "headline": {"type": "string"},
+        "substance_verdict": {"type": "string"},
+        "carbon_escalations_count": {"type": "integer"},
+        "requested_pdfs": {"type": "array", "items": {"type": "string"}},
+    },
+    "required": [
+        "brief_path",
+        "backlog_updated",
+        "headline",
+        "substance_verdict",
+        "carbon_escalations_count",
+        "requested_pdfs",
+    ],
+}
+
+TOURNAMENT_PITCH_ROLES = [
+    {"key": "direct", "role": "Direct Classical-First Prover"},
+    {"key": "skeptic", "role": "Hostile Skeptic & Classical Reducer"},
+    {"key": "unifier", "role": "Unchained Proof-Reading Unifier"},
+]
+
+ROTATING_METHOD_PRIORS = [
+    (
+        "Algebraic / Spectral / Character Invariant",
+        "Attack via an explicit algebraic character, polynomial/spectrum invariant, quotient homomorphism, or exact finite-field/quadratic witness rather than a generic closure wrapper.",
+    ),
+    (
+        "Variational / Minimax / Dual Certificate",
+        "Attack via an exact Farkas/LP dual certificate, symmetry-averaged orbit quotient (`n=2,3,4` scaling tower), or extremal point / minimax obstruction.",
+    ),
+    (
+        "Explicit Separating Prototype Construction",
+        "Construct a minimal concrete counterexample or separating finite/topological prototype directly via `< 5s` Python probing to pinpoint the exact sharpest boundary.",
+    ),
+]
+
+
+async def _run_workflow_main() -> None:
+    """Main Machina Ponens v0.5.0 workflow entrypoint executed by Antigravity `run_workflow`."""
+    global start_sha
+    _init_runtime_context(args)
+
+    if cwd_guard_failed:
+        cwd_err = (
+            f"Refusing to start Machina Ponens in '{repo_root_posix}': directory does not contain "
+            ".git, PROJECT_CHARTER.md, RESEARCH_STATE.md, auto_notes/, or references/. Always pass "
+            "explicit Cwd='<abs_repo_root>' to run_workflow (or pass allow_init=True on a fresh folder)."
+        )
+        wlog(cwd_err)
+        print(json.dumps({"status": "error", "track": track_label, "error": cwd_err}, indent=2))
+        return
+
+    if track_required_list is not None:
+        tr_msg = (
+            f"Multi-track repository detected (`auto_notes/tracks/`: {', '.join(track_required_list)}) "
+            "with no root `RESEARCH_STATE.md`. Ask the user which track to run (`ask_question`) and pass "
+            "explicit `track: '<name>'` (or `track: 'root'` to force root)."
+        )
+        wlog(tr_msg)
+        print(
+            json.dumps(
+                {
+                    "status": "track_required",
+                    "available_tracks": track_required_list,
+                    "message": tr_msg,
+                },
+                indent=2,
+            )
+        )
+        return
+
+    lock_conflict_pid = None
+    if lock_path.exists():
         try:
-            lock_path.unlink(missing_ok=True)
+            lock_data = json.loads(lock_path.read_text(encoding="utf-8"))
+            old_pid = int(lock_data.get("pid", 0))
+            old_ts = float(lock_data.get("started_at", 0.0))
+            if (
+                old_pid != os.getpid()
+                and is_python_pid_alive(old_pid)
+                and (time.time() - old_ts) < 21600.0
+            ):
+                lock_conflict_pid = old_pid
+            else:
+                lock_path.unlink(missing_ok=True)
+                cleanup_tmp_checks(include_orphaned_drafts=False, clean_pycache_tmp=True)
+        except Exception:
+            try:
+                lock_path.unlink(missing_ok=True)
+                cleanup_tmp_checks(include_orphaned_drafts=False, clean_pycache_tmp=True)
+            except Exception:
+                pass
+
+    if lock_conflict_pid is not None:
+        msg = (
+            f"Another Machina Ponens process (pid={lock_conflict_pid}) is already "
+            f"active for track '{track_label}'; exiting to prevent duplicate runs."
+        )
+        wlog(msg)
+        print(
+            json.dumps(
+                {
+                    "status": "already_running",
+                    "track": track_label,
+                    "active_pid": lock_conflict_pid,
+                    "message": msg,
+                },
+                indent=2,
+            )
+        )
+        return
+
+    try:
+        # Reset per-invocation verbose log file header
+        try:
+            workflow_log_path.parent.mkdir(parents=True, exist_ok=True)
+            workflow_log_path.write_text(
+                f"=== Machina Ponens v{MP_VERSION} | session={session_id} | track={track_label} ===\n",
+                encoding="utf-8",
+            )
         except Exception:
             pass
-
-if cwd_guard_failed:
-    cwd_err = (
-        f"Refusing to start Machina Ponens in '{repo_root_posix}': directory does not contain "
-        ".git, PROJECT_CHARTER.md, RESEARCH_STATE.md, auto_notes/, or references/. Always pass "
-        "explicit Cwd='<abs_repo_root>' to run_workflow (or pass allow_init=True on a fresh folder)."
-    )
-    log(cwd_err)
-    print(
-        json.dumps(
-            {
-                "status": "error",
-                "track": track_label,
-                "error": cwd_err,
-            },
-            indent=2,
-        )
-    )
-elif lock_conflict_pid is not None:
-    msg = (
-        f"Another Machina Ponens process (pid={lock_conflict_pid}) is already "
-        f"active for track '{track_label}'; exiting to prevent duplicate runs."
-    )
-    log(msg)
-    print(
-        json.dumps(
-            {
-                "status": "already_running",
-                "track": track_label,
-                "active_pid": lock_conflict_pid,
-                "message": msg,
-            },
-            indent=2,
-        )
-    )
-else:
-    try:
         lock_path.write_text(
             json.dumps(
                 {
@@ -3011,18 +5207,21 @@ else:
             startup_preserve.add(Path(incoming_carbon_draft_path))
 
         cleaned_startup = cleanup_tmp_checks(
-            include_orphaned_drafts=True, preserve_paths=startup_preserve
+            include_orphaned_drafts=True,
+            preserve_paths=startup_preserve,
+            clean_pycache_tmp=True,
         )
         if cleaned_startup:
-            log(f"Cleaned {cleaned_startup} leftover draft/_tmp_ file(s) on startup")
+            wlog(f"Cleaned {cleaned_startup} leftover draft/_tmp_/__pycache__ file(s) on startup")
+        ensure_arxiv_tex_gitignored()
         swept_cnt, swept_targets = sanitize_legacy_literature_md()
         if swept_cnt:
-            log(f"Swept {swept_cnt} free arXiv item(s) out of LITERATURE.md §1 into §2")
+            wlog(f"Swept {swept_cnt} free arXiv item(s) out of LITERATURE.md §1 into §2")
             if not synthesize_only and swept_targets:
                 s_sums, s_tmp = fetch_and_index_arxiv_preprints(
                     list(swept_targets.keys()),
                     permanent_notes_map=swept_targets,
-                    max_fetch=2,
+                    max_fetch=4,
                 )
                 for tp in s_tmp:
                     try:
@@ -3030,19 +5229,25 @@ else:
                     except Exception:
                         pass
                 if s_sums:
-                    log(f"Auto-indexed {len(s_sums)} swept arXiv outline(s) into references/notes/")
+                    wlog(f"Auto-indexed {len(s_sums)} swept arXiv outline(s) into references/notes/")
         lit_compaction_note = compact_oversized_literature_md(42_000)
         if lit_compaction_note:
-            log(lit_compaction_note)
-        if not synthesize_only:
-            indexed_startup = index_unindexed_local_arxiv_pdfs_on_startup(2)
+            wlog(lit_compaction_note)
+        if not synthesize_only and not fast_wrap_up:
+            indexed_startup = index_unindexed_local_arxiv_pdfs_on_startup(4)
             if indexed_startup:
-                log(f"Indexed {indexed_startup} local arXiv PDF outline(s) into references/notes/")
+                wlog(f"Indexed {indexed_startup} local arXiv PDF outline(s) into references/notes/")
+            local_tex_indexed = index_local_charter_tex_manuscripts_on_startup()
+            if local_tex_indexed:
+                wlog(f"Indexed {len(local_tex_indexed)} Charter §3 local `.tex` outline(s) & synced `{audit_ledger_path}`")
+        stale_spine_flag, stale_spine_note = detect_stale_spine_vs_charter()
+        if stale_spine_flag:
+            wlog(stale_spine_note)
         pre_ok, pre_git_detail = git_commit_track_files(
             f"research({track_label}): pre-cycle sync (charter, literature index & backlog)"
         )
         if not pre_ok:
-            log(f"Pre-cycle git sync warning: {pre_git_detail}")
+            wlog(f"Pre-cycle git sync warning: {pre_git_detail}")
 
         def discover_sibling_tracks() -> List[str]:
             siblings = []
@@ -3067,7 +5272,7 @@ else:
         MODE_GUIDANCE = {
             "balanced": (
                 "BALANCED: Advance the #1 Charter frontier via classical-first converses, "
-                "subtractive organizing notions, downward ambient drops, and functorial peeling."
+                "necessity/explanatory-inheritance theorems, subtractive organizing notions, and downward drops."
             ),
             "explore": (
                 "EXPLORE: Hunt high-upside classical converses, 100% classical-input separating "
@@ -3078,9 +5283,10 @@ else:
                 "(`[LADDER 1/2]` local obstruction test -> `[LADDER 2/2]` witness -> `unify` assembly)."
             ),
             "unify": (
-                "UNIFY (ENGINE-LEMMA ONLY — NO SURVEY TABLES, NO HORIZONTAL PORTS!): "
-                "Read recent full proofs, peel wrappers, and prove ONE common engine lemma, "
-                "closure/adjunction, or 2-level ambient drop retiring older rows to §5."
+                "UNIFY (ENGINE-LEMMA & DEFINITION FACTORIZATION — NO SURVEY TABLES, NO HORIZONTAL PORTS!): "
+                "Read recent full proofs, peel wrappers, audit the Active Working Spine for morphism factorization "
+                "and axiom-independence demotions (`C_{-i} |- C_i`), and prove ONE common engine lemma or downward "
+                "drop retiring pre-existing older formulations to §5."
             ),
         }
 
@@ -3091,28 +5297,31 @@ else:
         )
 
         ROLE_SAFETY_REMINDER = (
-            f"{WORKSPACE_TOOL_PATH_RULE} Follow `AGENTS.md`: (1) Portable file-relative forward-slash links ONLY "
-            f"inside repo `.md` files (never `file:///` or OS paths); (2) Read `references/notes/*.md` & flattened "
-            f"`{checks_dir}/_tmp_arxiv_*_flat.tex` slices FIRST (never `pypdf`/`fitz`; `read_file` raw `references/*.pdf` "
-            f"only if `<= 2.5 MB` & unindexed, caching a 15-line `references/notes/` digest); (3) Write stdlib-only "
-            f"Python scripts in `{checks_dir}/` (reusing `{checks_dir}/testbed.py` `<= 250L` when helpful; NO `numpy`/`scipy`/`sympy`, "
-            f"NO inline `python -c`, `WaitMsBeforeAsync: 10000`, `NotificationTimeoutSeconds: 60`, 45s loop guard); "
-            f"(4) ONE atomic question & ONE theorem per note (`~1,200-2,000` words, `14-22` KB, `< 27` KB / `360`L, "
-            f"1 intuition sentence per definition, `<= 120`-word paragraphs, 1 step/line — NO `\"X, Y, and Z\"` 3-theorem "
-            f"bundles, NO `Get-Item`/`Measure-Object`/`wc` shell byte/word-count checks on notes/state/backlog, NO raw "
-            f"`\\label{{}}`, promotional labels, or Title-Case slogans); (5) Verify pointed equivalences on chosen data "
-            f"$(I,\\otimes,\\dagger)$ and audit transitive `[CITES: Author Year]` pillars; (6) After `finish`, reply `Done.`"
+            f"{WORKSPACE_TOOL_PATH_RULE} Follow `AGENTS.md` (v{MP_VERSION}): (1) Portable file-relative forward-slash links ONLY "
+            f"inside repo `.md` files (never `file:///` or OS paths); (2) Read `references/notes/*_outline.md` & persistent "
+            f"`references/arxiv_tex/*_flat.tex` slices FIRST (never `pypdf`/`fitz`; `read_file` raw `references/*.pdf` "
+            f"only if `<= 2.5 MB` & unindexed, caching a 15-line digest); (3) Write stdlib-only Python scripts in `{checks_dir}/` "
+            f"(reusing `{checks_dir}/testbed.py` `<= 300L` when present; NO `numpy`/`scipy`/`sympy`, NO inline `python -c`, "
+            f"`WaitMsBeforeAsync: 10000`, `NotificationTimeoutSeconds: 60`, 45s loop guard); (4) ONE atomic question & ONE "
+            f"theorem per working note (`1,200-2,000` body words, `<= 22` KB body; Gemini-first `[Ambient | Foundation | "
+            f"Frozen-Quantifiers]` headers on every Lemma/Theorem + `[PROVED HERE]`/`[CITES: Author Year]` tags + 1 intuition "
+            f"sentence per definition + 1 step/line; NO duplicated audit boilerplate — Python appends `## Audit & Verification "
+            f"Footer`; NO shell `Get-Item`/`Measure-Object`/`wc` checks; NO raw `\\label{{}}` or premature `LOCKED` dogma); "
+            f"(5) Verify pointed equivalences on chosen data $(I,\\otimes,\\dagger)$ and audit transitive `[CITES]` pillars; "
+            f"(6) After `finish`, reply `Done.`"
         )
 
-        STAGE_TIMEOUT_PITCH_SEC = 20 * 60.0
-        STAGE_TIMEOUT_PI_CRITIC_SEC = 18 * 60.0
-        STAGE_TIMEOUT_PROVER_SEC = 70 * 60.0
-        STAGE_TIMEOUT_TRIM_SEC = 20 * 60.0
-        STAGE_TIMEOUT_REBUTTAL_SEC = 18 * 60.0
-        STAGE_TIMEOUT_REFEREE_SEC = 35 * 60.0
-        STAGE_TIMEOUT_META_SEC = 35 * 60.0
-        STAGE_TIMEOUT_PRIOR_ART_SEC = 35 * 60.0
-        STAGE_TIMEOUT_SYNTH_SEC = 35 * 60.0
+        STAGE_TIMEOUT_PITCH_SEC = 18 * 60.0
+        STAGE_TIMEOUT_PI_CRITIC_SEC = 16 * 60.0
+        STAGE_TIMEOUT_PROVER_SEC = 65 * 60.0
+        STAGE_TIMEOUT_TRIM_SEC = 18 * 60.0
+        STAGE_TIMEOUT_REBUTTAL_SEC = 15 * 60.0
+        STAGE_TIMEOUT_MINOR_REBUTTAL_SEC = 8 * 60.0
+        STAGE_TIMEOUT_REFEREE_SEC = 32 * 60.0
+        STAGE_TIMEOUT_META_SEC = 28 * 60.0
+        STAGE_TIMEOUT_CAMPAIGN_REF_SEC = 14 * 60.0
+        STAGE_TIMEOUT_PRIOR_ART_SEC = 25 * 60.0
+        STAGE_TIMEOUT_SYNTH_SEC = 28 * 60.0
 
         class StageWallTimeoutError(Exception):
             """Non-retryable catastrophe wall-clock ceiling for a single subagent turn."""
@@ -3136,6 +5345,7 @@ else:
             "unavailable",
             "overloaded",
             "capacity",
+            "no capacity available",
             "reset",
             "eof",
             "deadline",
@@ -3168,11 +5378,12 @@ else:
             stage_timeout_sec: float = STAGE_TIMEOUT_REFEREE_SEC,
             resume_nudge_text: Optional[str] = None,
         ):
-            """Stateful-handle retry so post-edit `'no summary'` hiccups nudge the SAME agent before fresh fallback."""
+            """Stateful-handle retry (`retries=3`, `(15, 45, 90)` backoff on `HTTP 503`/capacity on the SAME pinned model tier, `U19.3`)."""
             role_name = role or "Workflow Agent"
             backoffs = [
-                15.0 + random.uniform(0.0, 8.0),
-                45.0 + random.uniform(0.0, 15.0),
+                15.0 + random.uniform(0.0, 5.0),
+                45.0 + random.uniform(0.0, 10.0),
+                90.0 + random.uniform(0.0, 15.0),
             ]
             default_nudge = (
                 "Your turn ended before completion. Check current disk contents before re-editing "
@@ -3209,14 +5420,15 @@ else:
                         if not _is_retryable_exc(exc) or attempt >= len(backoffs):
                             raise
                         wait_s = backoffs[attempt]
-                        log(
-                            f"Transient error on '{role_name}' (attempt {attempt + 1}: {str(exc)[:110]}); "
-                            f"retrying in {wait_s:.0f}s..."
+                        wlog(
+                            f"Transient/capacity error on '{role_name}' (attempt {attempt + 1}/{len(backoffs)}: "
+                            f"{str(exc)[:110]}); retrying same model tier in {wait_s:.0f}s..."
                         )
                         await asyncio.sleep(wait_s)
-                        if nudged_once:
+                        if nudged_once and attempt >= 1:
                             pop_and_free_handle(one_box, "_h")
                             one_box["_h"] = agent(role=f"{role_name} (Fresh Retry)")
+                            nudged_once = False
                 raise last_exc
             finally:
                 free_all_handles(one_box)
@@ -3231,10 +5443,11 @@ else:
             cold_fallback_prompt: Optional[str] = None,
             stage_timeout_sec: float = STAGE_TIMEOUT_PROVER_SEC,
         ):
-            """Duplicate-safe retry for stateful `agent()` handles (+ wall-clock timeout & optional cold fallback)."""
+            """Duplicate-safe retry (`retries=3`, `(15, 45, 90)` backoff on same pinned tier, `U19.3`)."""
             backoffs = [
-                15.0 + random.uniform(0.0, 8.0),
-                45.0 + random.uniform(0.0, 15.0),
+                15.0 + random.uniform(0.0, 5.0),
+                45.0 + random.uniform(0.0, 10.0),
+                90.0 + random.uniform(0.0, 15.0),
             ]
             last_exc = None
             for attempt in range(len(backoffs) + 1):
@@ -3262,17 +5475,17 @@ else:
                         raise
                     if attempt < len(backoffs):
                         wait_s = backoffs[attempt]
-                        log(
-                            f"Transient error on stateful '{role_name}' (attempt {attempt + 1}: "
-                            f"{str(exc)[:100]}); retrying in {wait_s:.0f}s..."
+                        wlog(
+                            f"Transient/capacity error on stateful '{role_name}' (attempt {attempt + 1}/{len(backoffs)}: "
+                            f"{str(exc)[:100]}); retrying same model tier in {wait_s:.0f}s..."
                         )
                         await asyncio.sleep(wait_s)
-                        if attempt == 1 and cold_fallback_prompt is None:
+                        if attempt >= 2 and cold_fallback_prompt is None:
                             pop_and_free_handle(handles_dict, key)
                             handles_dict[key] = agent(role=role_name)
                         continue
                     if cold_fallback_prompt is not None:
-                        log(
+                        wlog(
                             f"Stateful '{role_name}' exhausted retries; freeing handle and running fresh cold fallback"
                         )
                         pop_and_free_handle(handles_dict, key)
@@ -3285,322 +5498,44 @@ else:
                     raise
             raise last_exc
 
-        # -------------------------------------------------------------------
-        # JSON Schemas (v0.4.9 — Single-Theorem, 0-Cycle Drift-Gated & Lean: <= +2 net fields/schema)
-        # -------------------------------------------------------------------
-        NOVELTY_ENUM = [
-            "KNOWN_BACKGROUND",
-            "TRIVIAL_REPACKAGING",
-            "PROVISIONAL_UNREAD",
-            "NONTRIVIAL_BRIDGE",
-            "SHARPENS_PRIOR_ART",
-            "GENUINELY_NEW",
-        ]
-        FRAMEWORK_ROLE_ENUM = [
-            "DECORATIVE_PORT",
-            "CONSTRUCTIVE_ONLY",
-            "LOAD_BEARING_CLASSICAL",
-            "UNIFYING_CONCEPT",
-            "NOT_APPLICABLE",
-        ]
-        AMBIENT_CHANGE_ENUM = [
-            "CHARTER_NATIVE",
-            "DOWNWARD_DROP",
-            "CHARTER_PROTOTYPE",
-            "HORIZONTAL_EXTENSION",
-        ]
+        # Local mutable session state (nested async helpers use `nonlocal`)
+        cur_verified_passes = verified_passes_this_session
+        cur_attempted_passes = attempted_passes_this_session
+        cur_regular_cycles = regular_cycles_this_session
+        cur_notes_since_unify = notes_since_last_unify
+        cur_force_inprocess_unify_next = force_inprocess_unify_next
+        cur_working_spine_consolidated = working_spine_consolidated
+        cur_carbon_seq = carbon_seq
+        cur_carbon_budget = carbon_budget_remaining
+        cur_already_escalated = list(already_escalated_nodes)
+        cur_already_escalated_lower = set(already_escalated_lower)
+        cur_cycles_since_meta = cycles_since_meta
+        cur_last_meta_epoch = last_meta_epoch
+        cur_active_strategy = active_strategy
+        cur_adaptive_burst = adaptive_burst_active
+        cur_wrapup_reserve = wrapup_reserve_min
+        cur_min_cycle_margin = min_cycle_margin_min
+        cur_pass_durations = list(pass_durations_min_in)
+        cur_queued_ladder_steps = list(queued_ladder_steps_in)
+        cur_foundational_ladder = list(foundational_ladder_in)
+        cur_active_conjecture = dict(active_conjecture_in)
+        cur_last_prior_art_cycle = last_prior_art_audited_cycle_in
+        cur_pending_prior_art_notes = list(pending_prior_art_notes_in)
+        cur_last_campaign_ref_cycle = last_campaign_referee_cycle_in
+        cur_method_prior_idx = method_prior_idx_in
+        cur_charter_refutation_alert = ""
+        cur_req_carbon_next = request_carbon_next
+        cur_req_carbon_brief = requested_carbon_brief
 
-        PITCH_SCHEMA = {
-            "type": "object",
-            "properties": {
-                "angle": {"type": "string"},
-                "headline_question": {"type": "string"},
-                "ambient_change_kind": {"type": "string", "enum": AMBIENT_CHANGE_ENUM},
-                "concrete_obstruction_or_toy_failure": {"type": "string"},
-                "mechanism_in_two_plain_sentences": {"type": "string"},
-                "minimal_ambient_drop_check": {"type": "string"},
-                "classical_statement_after_peeling": {"type": "string"},
-                "candidate_theorem_or_reduction": {"type": "string"},
-                "proposed_title": {"type": "string"},
-                "bonus_side_leads": {"type": "array", "items": {"type": "string"}},
-                "blocked_on_human": {"type": "boolean"},
-            },
-            "required": [
-                "angle",
-                "headline_question",
-                "ambient_change_kind",
-                "concrete_obstruction_or_toy_failure",
-                "mechanism_in_two_plain_sentences",
-                "minimal_ambient_drop_check",
-                "classical_statement_after_peeling",
-                "candidate_theorem_or_reduction",
-                "proposed_title",
-                "bonus_side_leads",
-                "blocked_on_human",
-            ],
-        }
-
-        PI_CRITIC_SCHEMA = {
-            "type": "object",
-            "properties": {
-                "desugared_queries_and_hits": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                },
-                "arxiv_ids_to_fetch": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                },
-                "gate_audit_summary": {"type": "string"},
-                "selected_angle": {"type": "string"},
-                "headline_question": {"type": "string"},
-                "ambient_change_kind": {"type": "string", "enum": AMBIENT_CHANGE_ENUM},
-                "single_theorem_contract": {"type": "string"},
-                "pi_pushbacks": {"type": "array", "items": {"type": "string"}},
-                "deferred_leads": {"type": "array", "items": {"type": "string"}},
-                "requested_pdfs": {"type": "array", "items": {"type": "string"}},
-            },
-            "required": [
-                "desugared_queries_and_hits",
-                "arxiv_ids_to_fetch",
-                "gate_audit_summary",
-                "selected_angle",
-                "headline_question",
-                "ambient_change_kind",
-                "single_theorem_contract",
-                "pi_pushbacks",
-                "deferred_leads",
-                "requested_pdfs",
-            ],
-        }
-
-        EXPLORER_SCHEMA = {
-            "type": "object",
-            "properties": {
-                "angle": {"type": "string"},
-                "node_name": {"type": "string"},
-                "status": {
-                    "type": "string",
-                    "enum": [
-                        "completed",
-                        "stalled",
-                        "blocked_on_human",
-                        "session_complete",
-                    ],
-                },
-                "draft_path": {"type": "string"},
-                "top_level_theorem_count": {"type": "integer"},
-                "used_hypotheses_audit": {"type": "string"},
-                "delicate_step_to_check": {"type": "string"},
-                "summary": {"type": "string"},
-                "deferred_leads": {"type": "array", "items": {"type": "string"}},
-                "requested_pdfs": {"type": "array", "items": {"type": "string"}},
-                "escalate_to_carbon": {"type": "boolean"},
-                "escalation_reason": {"type": "string"},
-            },
-            "required": [
-                "angle",
-                "node_name",
-                "status",
-                "draft_path",
-                "top_level_theorem_count",
-                "used_hypotheses_audit",
-                "delicate_step_to_check",
-                "summary",
-                "deferred_leads",
-                "requested_pdfs",
-                "escalate_to_carbon",
-                "escalation_reason",
-            ],
-        }
-
-        REFEREE_SCHEMA = {
-            "type": "object",
-            "properties": {
-                "what_survives_removing_wrapper": {"type": "string"},
-                "top_level_theorem_count": {"type": "integer"},
-                "unbundled_clause_count": {"type": "integer"},
-                "ambient_change_kind": {"type": "string", "enum": AMBIENT_CHANGE_ENUM},
-                "uses_extra_set_axioms_beyond_charter": {"type": "boolean"},
-                "relies_on_unconceptualized_numerical_certificate": {"type": "boolean"},
-                "hostile_rejection_case": {"type": "string"},
-                "clean_slug": {"type": "string"},
-                "rigor_verdict": {
-                    "type": "string",
-                    "enum": ["VERIFIED", "GAP", "REFUTED"],
-                },
-                "clarity_verdict": {
-                    "type": "string",
-                    "enum": ["CRISP", "NEEDS_RECAST", "SLOP_DISCARD"],
-                },
-                "novelty_verdict": {"type": "string", "enum": NOVELTY_ENUM},
-                "framework_role": {"type": "string", "enum": FRAMEWORK_ROLE_ENUM},
-                "retired_formulations": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                },
-                "sore_thumbs_and_hypotheses": {"type": "string"},
-                "gaps_or_counterexamples": {"type": "string"},
-                "requested_pdfs": {"type": "array", "items": {"type": "string"}},
-                "escalate_to_carbon": {"type": "boolean"},
-                "carbon_prompt_brief": {"type": "string"},
-                "next_cycle_focal_tension": {"type": "string"},
-                "takeaway": {"type": "string"},
-                "chat_update": {"type": "string"},
-                "should_stop_session": {"type": "boolean"},
-            },
-            "required": [
-                "what_survives_removing_wrapper",
-                "top_level_theorem_count",
-                "unbundled_clause_count",
-                "ambient_change_kind",
-                "uses_extra_set_axioms_beyond_charter",
-                "relies_on_unconceptualized_numerical_certificate",
-                "hostile_rejection_case",
-                "clean_slug",
-                "rigor_verdict",
-                "clarity_verdict",
-                "novelty_verdict",
-                "framework_role",
-                "retired_formulations",
-                "sore_thumbs_and_hypotheses",
-                "gaps_or_counterexamples",
-                "requested_pdfs",
-                "escalate_to_carbon",
-                "carbon_prompt_brief",
-                "next_cycle_focal_tension",
-                "takeaway",
-                "chat_update",
-                "should_stop_session",
-            ],
-        }
-
-        META_SCHEMA = {
-            "type": "object",
-            "properties": {
-                "desugared_prior_art_and_peeling_checks": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                },
-                "health_assessment": {
-                    "type": "string",
-                    "enum": ["PRODUCTIVE", "PIVOT_RECOMMENDED", "STOP_EARLY"],
-                },
-                "updated_mode": {
-                    "type": "string",
-                    "enum": ["balanced", "explore", "deepen", "unify"],
-                },
-                "updated_strategy": {
-                    "type": "string",
-                    "enum": ["standard", "tournament"],
-                },
-                "updated_direction": {"type": "string"},
-                "substance_verdict": {"type": "string"},
-                "plain_english_summary": {"type": "string"},
-                "requested_pdfs": {"type": "array", "items": {"type": "string"}},
-                "escalate_to_carbon": {"type": "boolean"},
-                "carbon_escalation_kind": {
-                    "type": "string",
-                    "enum": ["proof_crux", "concept_unify"],
-                },
-                "carbon_node_name": {"type": "string"},
-                "carbon_prompt_brief": {"type": "string"},
-            },
-            "required": [
-                "desugared_prior_art_and_peeling_checks",
-                "health_assessment",
-                "updated_mode",
-                "updated_strategy",
-                "updated_direction",
-                "substance_verdict",
-                "plain_english_summary",
-                "requested_pdfs",
-                "escalate_to_carbon",
-                "carbon_escalation_kind",
-                "carbon_node_name",
-                "carbon_prompt_brief",
-            ],
-        }
-
-        PRIOR_ART_SCHEMA = {
-            "type": "object",
-            "properties": {
-                "audited_claims": {
-                    "type": "array",
-                    "items": {
-                        "type": "object",
-                        "properties": {
-                            "claim": {"type": "string"},
-                            "desugared_core": {"type": "string"},
-                            "status": {
-                                "type": "string",
-                                "enum": [
-                                    "KNOWN_RECOVERED",
-                                    "TRIVIAL_REPACKAGING",
-                                    "EXTENDS_PRIOR_ART",
-                                    "NONTRIVIAL_BRIDGE",
-                                    "NEEDS_PRIOR_ART_CHECK",
-                                    "APPARENTLY_NEW",
-                                ],
-                            },
-                            "citation_and_delta": {"type": "string"},
-                        },
-                        "required": [
-                            "claim",
-                            "desugared_core",
-                            "status",
-                            "citation_and_delta",
-                        ],
-                    },
-                },
-                "requested_pdfs": {"type": "array", "items": {"type": "string"}},
-                "summary_note": {"type": "string"},
-            },
-            "required": ["audited_claims", "requested_pdfs", "summary_note"],
-        }
-
-        SYNTH_SCHEMA = {
-            "type": "object",
-            "properties": {
-                "brief_path": {"type": "string"},
-                "backlog_updated": {"type": "boolean"},
-                "headline": {"type": "string"},
-                "substance_verdict": {"type": "string"},
-                "carbon_escalations_count": {"type": "integer"},
-            },
-            "required": [
-                "brief_path",
-                "backlog_updated",
-                "headline",
-                "substance_verdict",
-                "carbon_escalations_count",
-            ],
-        }
-
-        TOURNAMENT_PITCH_ROLES = [
-            {
-                "key": "direct",
-                "role": "Direct Classical-First Prover",
-            },
-            {
-                "key": "skeptic",
-                "role": "Hostile Skeptic & Classical Reducer",
-            },
-            {
-                "key": "unifier",
-                "role": "Unchained Proof-Reading Unifier",
-            },
-        ]
-
-        log(
-            f"Starting research-cycle v0.4.9 | session={session_id} | track={track_label} "
+        wlog(
+            f"Starting research-cycle v{MP_VERSION} | session={session_id} | track={track_label} "
             f"| foundation={primary_foundation} | quota_policy={low_quota_policy} | mode={active_mode_in} "
-            f"| strategy={strategy} (active={active_strategy}) "
-            f"| rem={(session_deadline_epoch - start_time) / 60.0:.0f}m "
-            f"| offset={cycle_offset} (passes={verified_passes_this_session}/{max_session_cycles}, "
-            f"reg={regular_cycles_this_session}) "
-            f"| notes_since_unify={notes_since_last_unify} | carbon={carbon_budget_remaining} "
-            f"| carbon_draft={bool(incoming_carbon_draft_path)} | synth_only={synthesize_only}"
+            f"| strategy={strategy} (active={cur_active_strategy}) | slice={cycles_per_slice} "
+            f"| rem={(session_deadline_epoch - start_time) / 60.0:.0f}m | margin={cur_min_cycle_margin:.1f}m "
+            f"| offset={cycle_offset} (passes={cur_verified_passes}/{max_session_cycles}, reg={cur_regular_cycles}) "
+            f"| notes_since_unify={cur_notes_since_unify} | carbon={cur_carbon_budget} "
+            f"| carbon_draft={bool(incoming_carbon_draft_path)} | synth_only={synthesize_only} "
+            f"| fast_wrap={fast_wrap_up} | standalone_critique={standalone_critique}"
         )
 
         active_mode = active_mode_in
@@ -3624,6 +5559,7 @@ else:
         last_cycle_record: Optional[Dict[str, Any]] = None
         last_completed_at_hm = datetime.now().strftime("%H:%M")
         last_commit_sha = get_git_head()
+        cycles_executed_in_slice = 0
 
         def merge_pdfs(new_items: List[str]) -> None:
             merged = normalize_requested_pdf_list(requested_pdfs, new_items or [])
@@ -3639,7 +5575,6 @@ else:
                 if entry.lower() not in existing_low:
                     session_search_ledger.append(entry)
                     existing_low.add(entry.lower())
-            # Bound ledger under ~6 KB (`<= 28` entries)
             if len(session_search_ledger) > 28:
                 del session_search_ledger[:-28]
 
@@ -3658,10 +5593,10 @@ else:
             valid_recent = [c for c in cycle_history if "error" not in c]
             if valid_recent and valid_recent[-1].get("ambient_change_kind") == "HORIZONTAL_EXTENSION" and has_open_charter_frontiers():
                 return True
-            if cycles_since_meta < 2 or len(valid_recent) < 2:
+            if cur_cycles_since_meta < 2 or len(valid_recent) < 2:
                 return False
             recent_post_meta = [
-                c for c in cycle_history[-cycles_since_meta:] if "error" not in c
+                c for c in cycle_history[-cur_cycles_since_meta:] if "error" not in c
             ]
             if len(recent_post_meta) < 2:
                 return False
@@ -3703,39 +5638,34 @@ else:
             return ""
 
         def wrap_proof_crux_brief(raw_brief: str) -> str:
+            capped_b, _ = cap_text_words(raw_brief, max_words=160)
             return (
-                f"{raw_brief.strip()}\n\n"
-                "PRE-ESCALATION BRIEF PEELING & ZFC OBSTRUCTION GUARD (MANDATORY BEFORE PROVING!):\n"
-                "1. Peel every input proposed above: confirm all inputs are 100% Charter-native/spatial "
-                "(do NOT smuggle pointless sublocale meets like `L(R1) /\\ L(R2)` when a single spatial `R` was "
-                "asked, and do NOT assume extra set axioms `CH`, `MA`, `cov(M)=c`, `V=L` beyond Charter ZFC!).\n"
-                "2. Check functorial sub-object/hull erasure first (whether `P` preserves meets/closures so "
-                "restricted outcome subsets collapse to compact/classical hulls). If a cardinal/structural "
-                "lower bound blocks ZFC existence, prove the sharp **ZFC impossibility / collapse / "
-                "necessary-condition obstruction** directly instead of weakening inputs!"
+                f"{capped_b}\n\n"
+                "SINGLE-THEOREM CARBON SCOPE, PEELING & MINUTE-15 CHECKPOINT GUARD (`U8`, `W4-15`):\n"
+                "1. Scope STRICTLY to 1 headline theorem (`<= 2` parts) — route sibling sub-questions to `deferred_leads`.\n"
+                "2. Peel every input BEFORE proving: confirm 100% Charter-native/spatial inputs (zero smuggled pointless "
+                "meets, zero unrequested `CH`/`MA` axioms beyond Charter ZFC; prove ZFC impossibility/obstruction instead!).\n"
+                "3. Turn-1 tool-first (`<= 30s` before first `read_file`/Python call), work 1 lemma/turn, create "
+                "`{DRAFT_PATH}` incrementally by minute 15, and wrap up within `<= 40` tool steps / `45m`."
             )
 
         def build_unify_brief(
             recent_notes_list: List[Tuple[str, int]], focus_hint: str = ""
         ) -> str:
             notes_fmt = format_recent_notes_for_proof_reading(recent_notes_list)
-            focus_blk = (
-                f"\n4. Focal Unification Tension: {focus_hint.strip()}"
-                if focus_hint.strip()
-                else ""
-            )
+            capped_hint, _ = cap_text_words(focus_hint, max_words=95) if focus_hint.strip() else ("", "")
+            focus_blk = f"\n4. Focal Unification Tension: {capped_hint}" if capped_hint else ""
             return (
-                "ENGINE-LEMMA SUBTRACTIVE UNIFICATION & CANONICAL SPINE LOCK (ZERO SURVEY TABLES!):\n"
+                "ENGINE-LEMMA SUBTRACTIVE UNIFICATION & ACTIVE WORKING SPINE CONSOLIDATION (`U17`, `U34`, `W4-7`):\n"
                 "1. Read the ACTUAL FULL PROOFS of the recent kept notes below end-to-end:\n"
                 f"{notes_fmt}\n"
-                "2. Prove ONE unifying engine lemma, closure operator, adjunction, or 1-2 level downward "
-                "ambient drop (`~1,200-1,900` words, `14-20` KB) + `2-3` short corollaries retiring `>= 2` "
-                "older rows/lists into `RESEARCH_STATE.md` §5:\n"
-                "   - Whenever `>= 2` `[CYCLE-AUXILIARY]` formalisms coexist in `RESEARCH_STATE.md` §1 for "
-                "the same target phenomenon, state and prove the exact comparison/forgetful functor between "
-                "them and retire the dominated formalism(s) to §5 so `### Canonical Paper Definition Spine` "
-                "in §1 prints ONE clean paper-ready §2 definition!\n"
-                "3. STRICT BAN: Zero 10-row Master Survey Tables, zero horizontal ports, zero 4th parallel lists!"
+                "2. Prove ONE unifying engine lemma, definition-level morphism factorization (`ι: F(I) -> A`), "
+                "or 1-2 level downward ambient drop (`1,200-1,900` body words, `<= 22` KB body) + `2-3` short corollaries "
+                "retiring `>= 2` PRE-EXISTING §1-§2 formulations into `RESEARCH_STATE.md` §5.\n"
+                "3. Run `U34` Axiom-Independence Check on `### Active Working Spine (Provisional — Open to Falsification)`: "
+                "if any active spine clause `C_i` follows from `C_{-i}` via verified §2 results, demote `C_i` into a "
+                "Derived/Representation Theorem and provide a Clause-Deletion Witness for every retained clause. "
+                "STRICT BAN: Zero Master Survey Tables, zero horizontal ports, zero premature `LOCKED` dogma!"
                 + focus_blk
             )
 
@@ -3752,22 +5682,41 @@ else:
             backlog_digest: str,
             results_tail: str,
             eff_mode: str,
+            method_prior_idx_val: int = 0,
+            has_active_closure_in_state: bool = False,
         ) -> str:
             notes_fmt = format_recent_notes_for_proof_reading(recent_notes_2)
             unvetted_tex = detect_unvetted_tex_in_charter()
             is_audit_agenda = "audit" in macro_agenda.lower()
             tex_list_fmt = ", ".join(f"`{t}`" for t in unvetted_tex)
             tex_audit_line = (
-                f" On opening/audit passes, stress-test read-only Charter §3 draft(s) {tex_list_fmt} claims against non-$T_1$/non-Boolean/sheaf prototypes!"
-                if (unvetted_tex and (regular_cycles_this_session == 0 or is_audit_agenda))
+                f" On opening/audit passes, stress-test read-only Charter §3 draft(s) {tex_list_fmt} claims against small separating prototypes!"
+                if (unvetted_tex and (cur_regular_cycles == 0 or is_audit_agenda))
                 else ""
             )
+            unvetted_ledger_blk = build_unvetted_ledger_digest(8)
+            unvetted_section = f"\n{unvetted_ledger_blk}\n" if unvetted_ledger_blk else ""
+            siege_section = ""
+            if cur_active_conjecture and cur_active_conjecture.get("statement"):
+                siege_section = (
+                    f"\nACTIVE CONJECTURE SIEGE (`U12`, remaining={cur_active_conjecture.get('siege_cycles_remaining', 1)}): "
+                    f"{cur_active_conjecture.get('statement')} | Bottlenecks: {cur_active_conjecture.get('bottleneck_lemmas', [])}\n"
+                )
+            ladder_section = ""
+            if cur_foundational_ladder:
+                open_stage = next((st for st in cur_foundational_ladder if str(st.get("status", "open")).lower() != "done"), None)
+                if open_stage:
+                    ladder_section = (
+                        f"\nACTIVE FOUNDATIONAL LADDER STAGE (`U20.3`): "
+                        f"{open_stage.get('stage', '')} — {open_stage.get('goal', '')}\n"
+                    )
+
             if eff_mode == "unify" and angle_key in ("direct", "skeptic", "unifier"):
                 if angle_key == "direct":
-                    stance_block = f"""STANCE — UNIFY ANGLE 1 (`ENGINE-LEMMA FACTORIZER`):
+                    stance_block = f"""STANCE — UNIFY ANGLE 1 (`ENGINE-LEMMA & MORPHISM FACTORIZER`, `U17.4` / `U34`):
 - Read full proofs first:
 {notes_fmt}
-- Extract ONE repeated proof engine (closure, adjunction, or bare-functor lemma; compare & retire competing `[CYCLE-AUXILIARY]` formalisms to §5; NO Survey Tables!)."""
+- Extract ONE repeated proof engine OR check whether the Active Working Spine's indexed family + 2+ axioms factor into ONE structure-preserving morphism `ι: F(I) -> A`, and check `U34` axiom-independence (`C_{{-i}} |- C_i`) to demote redundant axioms into derived theorems (retiring pre-existing §1-§2 formulations to §5; NO Survey Tables!)."""
                 elif angle_key == "skeptic":
                     stance_block = f"""STANCE — UNIFY ANGLE 2 (`WRAPPER-PEELING & COLLAPSE REDUCER`):
 - Read full proofs first:
@@ -3779,11 +5728,18 @@ else:
 {notes_fmt}
 - Drop ambient structure 1-2 levels downward (sober locale -> join-semilattice/poset; monad -> bare functor), proving ONE minimal-ambient lemma retiring older rows."""
             elif angle_key == "unifier":
-                if recent_notes_2:
+                if has_active_closure_in_state and recent_notes_2:
+                    prior_name, prior_desc = ROTATING_METHOD_PRIORS[method_prior_idx_val % len(ROTATING_METHOD_PRIORS)]
+                    stance_block = f"""STANCE — ANGLE 3 (`ROTATING METHOD PRIOR: {prior_name}` — GALOIS-WRAPPER COOLDOWN ACTIVE, `U14`):
+- `RESEARCH_STATE.md` already holds an active closure/adjunction — DO NOT pitch another routine Galois connection or Moore closure!
+- {prior_desc}
+- Read full proofs of recent notes if factoring/comparing:
+{notes_fmt}"""
+                elif recent_notes_2:
                     stance_block = f"""STANCE — ANGLE 3 (`UNCHAINED PROOF-READING UNIFIER`):
 - Free to ignore Focal Target and simplify downward (`DOWNWARD_DROP`). Read full proofs first:
 {notes_fmt}
-- Pick ONE natural move: 2-level ambient drop, 1-variable closure/adjunction, functorial hull-erasure collapse, or comparing `[CYCLE-AUXILIARY]` twins to retire one (NO Survey Tables or 4th parallel lists!)."""
+- Pick ONE natural move: 2-level ambient drop, definition-level morphism factorization, functorial hull-erasure collapse, or comparing `[CYCLE-AUXILIARY]` twins to retire one (NO Survey Tables or 4th parallel lists!)."""
                 else:
                     stance_block = f"""STANCE — ANGLE 3 (`MINIMAL-AMBIENT FRAMER` — Cycle 1):
 - Test the weakest ambient structure (`DOWNWARD_DROP`: poset, join-semilattice, plain category, or classical prototype) where `{focal_target}` already lives, and pitch ONE crisp theorem."""
@@ -3796,8 +5752,8 @@ else:
                 stance_block = f"""STANCE — `{angle_key.upper()}` (`CLASSICAL-FIRST DISCOVERY PROVER`):
 - Attack `FOCAL TARGET` on a concrete classical prototype FIRST (`CHARTER_NATIVE` or `CHARTER_PROTOTYPE`), isolate the toy obstacle, and pitch ONE atomic theorem (park extras in `bonus_side_leads`; ZERO `"X, Y, and Z"` bundles!).{direct_audit_extra}"""
 
-            return f"""Round-1 pitch for **Cycle {cycle_num}** (`{track_label}`, mode `{eff_mode}`, `{primary_foundation}`).
-Write ZERO `.md` files and run ZERO `search_web` calls! Think in `PITCH_SCHEMA` order and return `~450-700` words via `finish` (reply `Done.`).
+            return f"""Round-1 pitch (GEAR 1: CONJECTURE & FALSIFICATION ONLY, `U37`) for **Cycle {cycle_num}** (`{track_label}`, mode `{eff_mode}`, `{primary_foundation}`).
+Write ZERO `.md` files and run ZERO `search_web` calls! **DO NOT derive full proofs in Round 1!** Run at most `<= 3` tool turns (`<= 4` min) and return a concise `<= 180`-word falsifiable single-theorem conjecture + 3-step proof strategy via `finish` (reply `Done.`).
 
 {stance_block}
 
@@ -3806,24 +5762,24 @@ SESSION MACRO-AGENDA
 
 IMMEDIATE FOCAL TARGET (ANGLES 1 & 2)
 {focal_target}
-{anti_port_block}{active_chat_block}
-{MODE_GUIDANCE[eff_mode]}
+{anti_port_block}{active_chat_block}{siege_section}{ladder_section}{unvetted_section}{MODE_GUIDANCE[eff_mode]}
 
 {bundle_txt}
 
 OPEN `IDEA_BACKLOG.md` LEADS
 {backlog_digest}
 
-LITERATURE & `RESULTS.tsv`
+TESTBED & LITERATURE / `RESULTS.tsv`
+- Reusable testbed: {build_testbed_hint()}
 {lit_digest}
 ```
 {results_tail}
 ```
 
-ROUND-1 RULES (`<= 4` MIN, `0-2` TOOL CALLS)
-1. Charter & `{state_path}` are inlined above — do NOT re-read them! Only `read_file` recent notes, `references/notes/*.md`, or 1 Charter §3 slice (`.tex` is 100% read-only).
-2. **Discovery-First Probe:** On finite/frame/polytope questions, run ONE `< 5s` stdlib discovery script `{checks_dir}/_tmp_pitch_c{cycle_num}_{angle_key}.py` (importing `{checks_dir}/testbed.py` if present) mining small frames `<= 7`, vertices, or LP duals *before* pitching!
-3. Pose ONE `headline_question` (`<= 220` chars ending in `?`, zero `"and whether"` or `"X, Y, and Z"` titles). Set `ambient_change_kind` against **Charter §1-§2**: **`HORIZONTAL_EXTENSION` is FORBIDDEN** while Charter §1/§6 frontiers remain open (`DOWNWARD_DROP` & `CHARTER_PROTOTYPE` allowed). In `minimal_ambient_drop_check`, test whether $P(O_m)$ preserves meets/closures erasing subobjects to hulls.
+ROUND-1 GEAR-1 RULES (`<= 4` MIN, `<= 3` TOOL TURNS, `<= 180` WORDS OF CONJECTURE/STRATEGY)
+1. Charter & `{state_path}` are inlined above — do NOT re-read them! Only `read_file` recent notes, `references/notes/*_outline.md`, or 1 Charter §3 slice (`.tex` is 100% read-only).
+2. **Discovery-First & Scaling-Tower Probe (`U13`, `U36`):** On finite/frame/polytope/scaling-constant questions (`C^* = sup_n C^*(F_n)` or tensor multiplicativity), run ONE `< 5s` stdlib discovery script `{checks_dir}/_tmp_pitch_c{cycle_num}_{angle_key}.py` (importing `{checks_dir}/testbed.py` if present; test `n=2,3,4` via symmetry-orbit reduction when bounding inductive constants!) — your script is **preserved** on disk for Round 2 & Referee if you win (`W4-18`)!
+3. Pose ONE `headline_question` (`<= 220` chars ending in `?`, zero `"and whether"` or `"X, Y, and Z"` titles). Set `ambient_change_kind` against **Charter §1-§2**: **`HORIZONTAL_EXTENSION` is FORBIDDEN** while Charter §1/§6 frontiers remain open (`DOWNWARD_DROP` & `CHARTER_PROTOTYPE` allowed). In `minimal_ambient_drop_check`, test subobject/hull erasure and whether retiring a gadget requires an explanatory-inheritance / necessity theorem (`U20`).
 4. {WORKSPACE_TOOL_PATH_RULE} After `finish`, reply `Done.`
 """
 
@@ -3835,20 +5791,46 @@ ROUND-1 RULES (`<= 4` MIN, `0-2` TOOL CALLS)
             focal_target: str,
             eff_mode: str,
             lit_digest: str,
+            recent_winning_angles: List[str],
+            preserved_pitch_probes: List[str],
         ) -> str:
             valid_angles = [p["angle"] for p in pitches]
             open_frontiers_flag = has_open_charter_frontiers()
+            skeptic_rut = sum(1 for a in recent_winning_angles[-3:] if a == "skeptic") >= 2
+            unvetted_tex = detect_unvetted_tex_in_charter()
+            skeptic_balance_blk = (
+                "\n⚠️ ANTI-SKEPTIC-RUT BALANCING (`U10`): `skeptic` won `>= 2` of the last `3` cycles "
+                f"({recent_winning_angles[-3:]})! Flip the Asymmetric Taste Rule to prioritize a **positive "
+                "structural bridge, necessity theorem, or constructive repair** (`direct` or `unifier`) "
+                "that passes a `< 5s` toy counterexample check over yet another 1-cycle local no-go!\n"
+                if skeptic_rut
+                else ""
+            )
+            probes_blk = (
+                "- Live Round-1 probe scripts preserved on disk (you may inspect/run the finalist's script!): "
+                + ", ".join(f"`{p}`" for p in preserved_pitch_probes)
+                if preserved_pitch_probes
+                else "- No Round-1 Python probe scripts written."
+            )
+            tex_hint = (
+                f" (Charter §3 manuscripts: {', '.join(f'`{t}`' for t in unvetted_tex)})"
+                if unvetted_tex
+                else ""
+            )
             return f"""You are the **Virtual PI Critic & Single-Finalist Prior-Art Falsifier** for Cycle {cycle_num} (track: `{track_label}`, mode: `{eff_mode}`, primary foundation: `{primary_foundation}`).
-Interrogate the Round-1 pitch(es) below like a sharp pure-mathematics Principal Investigator: eliminate weaker/off-Charter pitches FIRST, spend **4-6 live `search_web` queries** trying to *falsify novelty* of your single finalist's core lemma (including `Year+1 -> present` follow-ups!), optionally run at most **1 `< 5s` stdlib Python sanity check** (`{checks_dir}/_tmp_pi_c{cycle_num}.py`), and hand **ONE atomic single-question contract** to Round 2.
-Write ZERO `.md` files!
+**TURN-1 TOOL-FIRST RULE (`U8`):** Spend `<= 30` seconds selecting your FIRST `search_web` / `read_file` / `< 5s` Python tool call — NEVER try to mentally prove theorems or solve LP duals in Turn-1 chain-of-thought before calling tools!
+Eliminate weaker/off-Charter pitches FIRST, spend **3-5 live `search_web` queries** falsifying novelty of your single finalist's core lemma, optionally run at most **1 `< 5s` stdlib Python check** (`{checks_dir}/_tmp_pi_c{cycle_num}.py`, preserved for Round 2 & Referee!), and hand **ONE razor-sharp atomic contract** to Round 2. Write ZERO `.md` files!
 
+{TWO_SIDED_SEARCH_WEB_RULE}
+{skeptic_balance_blk}
 SESSION MACRO-AGENDA
 {macro_agenda}
 
-THIS CYCLE'S IMMEDIATE FOCAL TARGET
+THIS CYCLE'S IMMEDIATE FOCAL TARGET{tex_hint}
 {focal_target}
 
-ROUND-1 PITCH(ES) TO INTERROGATE
+ROUND-1 PITCH(ES) TO INTERROGATE (`recent_winning_angles={recent_winning_angles[-3:]}`)
+{probes_blk}
 ```json
 {json.dumps(pitches, indent=2)}
 ```
@@ -3860,21 +5842,22 @@ LOCAL LITERATURE DIGEST
 
 FOUR ORTHOGONAL PI GATES (MANDATORY!)
 1. **Gate 1 — 0-Cycle `HORIZONTAL_EXTENSION` Block, Sub-Object Erasure & No-Smuggled-Inputs Filter (`open_charter_frontiers={open_frontiers_flag}`):**
-   - Measure `ambient_change_kind` strictly against **Charter §1, §2 & §6** (NEVER Cycle {cycle_num - 1}!): **`HORIZONTAL_EXTENSION` is FORBIDDEN** while any Charter §1/§6 frontier remains open! Explicitly ALLOW `CHARTER_NATIVE`, `DOWNWARD_DROP` (stripping unused structure to answer Charter §1/§6), and `CHARTER_PROTOTYPE` (explicit Charter §2/§6 prototypes).
-   - **Sub-Object / Hull Erasure & Smuggled-Input Check:** If a pitch restricts outcome subsets/subobjects inside $P(O_m)$ or a fiber, verify it checked whether $P$ preserves meets/closures/embeddings (collapsing subobjects to hulls); reject smuggled pointless meets ($\\mathsf{{L}}R_1 \\wedge \\mathsf{{L}}R_2$ when spatial $R$ was asked), unrequested `CH`/`MA` axioms on ZFC problems (preferring ZFC impossibility/obstruction theorems), and trivial $d=1$/disconnected witnesses.
-2. **Gate 2 — Subtractive Simplicity & Optional 2-Step Lemma Ladder (`ASYMMETRIC TASTE RULE`):**
-   - **Reject ADDITIVE bloat:** bolted-on clauses, 3rd/4th parallel axiom lists, Master Survey Tables, and `"X, Y, and Z"` 3-theorem bundles.
-   - **Protect SUBTRACTIVE engines, ZFC obstructions & `skeptic` collapses:** if a hard Charter target (especially in `deepen` mode) needs a multi-stage build, authorize **Step 1 (`[LADDER 1/2]`, `8-14` KB)** isolating the local necessary-and-sufficient obstruction test (so Step 2 builds the witness and Step 3 `unify` assembles the full theorem) instead of a shallow 3-clause hedge!
+   - Measure `ambient_change_kind` strictly against **Charter §1, §2 & §6** (NEVER Cycle {cycle_num - 1}!): **`HORIZONTAL_EXTENSION` is FORBIDDEN** while any Charter §1/§6 frontier remains open!
+   - Reject smuggled pointless meets, unrequested `CH`/`MA` axioms on ZFC problems (prefer ZFC obstructions), and trivial $d=1$/disconnected witnesses; verify sub-object/hull erasure checks.
+2. **Gate 2 — Subtractive Simplicity & Necessity / Explanatory Inheritance (`ASYMMETRIC TASTE RULE`, `U20`):**
+   - **Reject ADDITIVE bloat:** bolted-on clauses, 3rd/4th parallel axiom lists, Master Survey Tables, and multi-theorem bundles.
+   - **Protect SUBTRACTIVE engines, necessity theorems (deriving structure rather than stipulating it by fiat), ZFC obstructions & `skeptic` collapses** (or 2-step `[LADDER 1/2]` obstruction tests in `deepen` mode).
 3. **Gate 3 — Non-Circular Classical Payoff ("What Survives Removing the Wrapper?"):**
-   - On `Primary foundation: classical` tracks, circular pointless inputs or Choice-free reproofs of known spatial results score `DECORATIVE_PORT` / `CONSTRUCTIVE_ONLY` — reject them whenever another pitch offers a classical converse, a 100% classical-input -> forced-nonclassical obstruction, a Collapse Theorem, or genuine proof compression.
-4. **Gate 4 — Single-Finalist `search_web` Falsification (`4-6` Queries) & "Pivot Above Routine Synthesis":**
-   - Desugar your finalist (`selected_angle` in `{valid_angles}`) into neighboring-field terminology and spend **all `4-6` `search_web` queries** hunting its core lemma in existing literature AND `2020-2026` follow-ups.
-   - If the claim follows routinely from `Paper A + Paper B`, state that 3-line baseline and task `single_theorem_contract` strictly with the **separation, obstruction, or converse above it**!
-   - Put open-access `arXiv:` IDs in `arxiv_ids_to_fetch` (Python unpacks `.tex` outlines automatically!) and genuinely **paywalled** non-arXiv papers only in `requested_pdfs`.
+   - On `Primary foundation: classical` tracks, circular pointless inputs or Choice-free reproofs of known spatial results score `DECORATIVE_PORT` / `CONSTRUCTIVE_ONLY` — reject them whenever another pitch offers a classical converse, a classical-input -> forced-nonclassical obstruction, a Collapse Theorem, or genuine proof compression.
+4. **Gate 4 — Single-Finalist Bibliographic `search_web` Falsification (`3-5` Natural-Language Queries) & `export.arxiv.org` Metadata Fetch (`W4-16`):**
+   - Follow the Two-Sided Bibliographic `search_web` Protocol above (ZERO Boolean `OR` chains, ZERO `Yes/No` math truth questions!).
+   - If the claim follows routinely from `Paper A + Paper B`, task `single_theorem_contract` strictly with the **separation, obstruction, or converse above it**!
+   - Populate `arxiv_ids_to_fetch` (up to `4` papers) using `"<arxiv_id_or_empty> | <first_author_surname> | <title_keywords>"` — NEVER guess 9-digit arXiv IDs from memory when `search_web` hides digits behind redirect URLs; leave `<arxiv_id_or_empty>` blank and Python resolves the exact ID via `export.arxiv.org` XML API automatically! Put genuinely paywalled non-arXiv papers only in `requested_pdfs`.
 
-STRICT SINGLE-QUESTION CONTRACT RULES
-- `headline_question`: ONE crisp question (`<= 220` chars, ending in `?`, zero `"and whether"` compound questions, zero `"X, Y, and Z"` titles).
-- `single_theorem_contract`: Authorize **ONE atomic theorem, engine lemma, or counterexample** (`14-22` KB, `top_level_theorem_count = 1`). **NEVER stitch unchosen angles' theorems into the contract!** Park unchosen theorems in `deferred_leads` and put only `skeptic`'s sharpest counterexample/hull-erasure challenge in `pi_pushbacks`.
+STRICT ATOMIC CONTRACT DIET (`W4-15`, `U37` — PYTHON ENFORCES HARD CAPS!)
+- `headline_question`: ONE crisp question (`<= 220` chars, ending in `?`, zero `"and whether"` or `"X, Y, and Z"` titles).
+- `single_theorem_contract`: **`<= 120` words (`<= 850` chars) — STRICTLY ONE atomic theorem, engine lemma, or counterexample!** FORBIDDEN: `Lemma 1 + Lemma 2 + Theorem 1(1)(2)(3)` multi-deliverable outlines or stitching unchosen angles' theorems! Park all secondary theorems in `deferred_leads`.
+- `pi_pushbacks`: **`<= 2` items of `<= 45` words (`<= 320` chars) each — STRICTLY falsification hazards or counterexample traps to check, NEVER extra sub-theorems or audits to append!**
 - {WORKSPACE_TOOL_PATH_RULE} After `finish`, reply `Done.`
 """
 
@@ -3885,6 +5868,7 @@ STRICT SINGLE-QUESTION CONTRACT RULES
             remaining_min: float,
             fetched_arxiv_summaries: List[str],
             is_unify_cycle_flag: bool,
+            preserved_probes: List[str],
         ) -> str:
             pushbacks_fmt = "\n".join(
                 f"- {pb}" for pb in (pi_res.get("pi_pushbacks") or [])
@@ -3897,13 +5881,18 @@ STRICT SINGLE-QUESTION CONTRACT RULES
             lit_blocks: List[str] = []
             if fetched_arxiv_summaries:
                 lit_blocks.append(
-                    "UNPACKED ARXIV `.tex` OUTLINES (READ OUTLINE FIRST, THEN 40-80L `.tex` SLICES — ZERO `search_web`!)\n"
+                    "UNPACKED ARXIV `.tex` OUTLINES (READ PERMANENT OUTLINE FIRST, THEN 40-80L `references/arxiv_tex/` SLICES — ZERO `search_web`!)\n"
                     + "\n".join(fetched_arxiv_summaries)
                 )
             if hits_list:
                 lit_blocks.append(
-                    "PI PRIOR-ART CHECKS (CITE ONLY IF DIRECTLY SHARPENED/INVOKED — NO LITERATURE DUMPS!)\n"
+                    "PI BIBLIOGRAPHIC HITS (DO NOT TRUST PROOFS IMPROVISED BY SEARCH SUMMARIES — VERIFY FROM `.tex` OR FIRST PRINCIPLES!)\n"
                     + "\n".join(f"- {h}" for h in hits_list[:6])
+                )
+            if preserved_probes:
+                lit_blocks.append(
+                    "PRESERVED ROUND-1 / PI PYTHON PROBES (REUSE OR EXTEND INSTEAD OF REWRITING FROM SCRATCH!)\n"
+                    + "\n".join(f"- `{p}`" for p in preserved_probes)
                 )
             quiet_lit_section = "\n\n" + "\n\n".join(lit_blocks) + "\n" if lit_blocks else ""
             hq_line = (
@@ -3911,34 +5900,40 @@ STRICT SINGLE-QUESTION CONTRACT RULES
                 if str(pi_res.get("headline_question") or "").strip()
                 else ""
             )
-            wrapper_prose_rule = (
-                "- **Wrapper Rule:** If using an elevated localic/topos/categorical wrapper, state its classical specialization after the 2-paragraph opening and end with `## What Survives Removing the Wrapper?` (`3-5` lines). **If purely classical with no elevated wrapper, OMIT both wrapper sections!**"
-                if primary_foundation == "classical"
-                else "- **Prototype Anchor:** Anchor your theorem on 1-2 concrete models after the opening and end with `## What Survives Removing the Wrapper?`."
-            )
+            eff_cap_kb = parse_charter_max_note_bytes() // 1000
+            body_cap_kb = (parse_charter_max_note_bytes() - 2500) // 1000
             unify_extra = (
-                "\n- **Engine-Lemma Unification (`14-20` KB):** Prove ONE common engine lemma / comparison functor retiring dominated `[CYCLE-AUXILIARY]` formalisms — **NO Survey Tables!**"
+                "\n- **Engine-Lemma & Axiom-Independence Unification (`U17.4`, `U34`):** Prove ONE common engine lemma, "
+                "definition-level morphism factorization, or downward drop retiring `>= 2` PRE-EXISTING §1-§2 formulations "
+                "to §5; check `C_{-i} |- C_i` to demote redundant spine axioms into derived theorems — **NO Master Survey Tables!**"
                 if is_unify_cycle_flag
                 else ""
             )
-            return f"""Round 2 (**Full Proof & Paper Exposition**) of Cycle {cycle_num} (`~{max(0.0, remaining_min):.0f}m` left). Run ZERO `search_web` calls!
+            return f"""Round 2 (**Full Proof & Gemini-First Structured Working Note**) of Cycle {cycle_num} (`~{max(0.0, remaining_min):.0f}m` left). Run ZERO `search_web` calls!
 
-{hq_line}SINGLE-THEOREM CONTRACT (`top_level_theorem_count = 1` — PARK EXTRA THEOREMS IN `deferred_leads`!)
+{hq_line}SINGLE-THEOREM CONTRACT (`top_level_theorem_count = 1`, `<= 120` w — PARK ALL SECONDARY THEOREMS IN `deferred_leads`!)
 {pi_res['single_theorem_contract']}{quiet_lit_section}
-PI PUSHBACKS TO RESOLVE OR RESTRICT HONESTLY
+PI FALSIFICATION HAZARDS TO CHECK (`<= 2` ITEMS)
 {pushbacks_fmt}
 
 MID-PROOF REFACTOR LICENSE
-- If writing the proof reveals that your argument factors through a simpler 1-variable closure, adjunction, hull-erasure meet preservation, or weaker ambient structure (join-semilattice, bare functor, finite powerset), **refactor `{draft_rel_path}` before `finish`**: prove that minimal-ambient engine lemma FIRST and deduce the target claim as a `4-6` line corollary!
+- If writing the proof reveals a simpler 1-variable closure, adjunction, hull-erasure meet preservation, or weaker ambient structure, **refactor `{draft_rel_path}` before `finish`**: prove that minimal-ambient engine lemma FIRST and deduce the target claim as a short corollary!
 
-WRITING & VERIFICATION RULES (`{draft_rel_path}`, TARGET `14-22` KB, HARD `< 27` KB / `360` LINES)
-1. Write ONLY to `{draft_rel_path}` (plus stdlib `{checks_dir}/verify_cycle{cycle_num}_<slug>.py`, `_tmp_cycle{cycle_num}_probe.py`, or reusable `{checks_dir}/testbed.py <= 250L`). Never edit `{state_path}`, `{results_path}`, `{backlog_path}`, `LITERATURE.md`, or `.tex` files; never run `git` or shell `Get-Item`/`Measure-Object`/`wc` loops.
-2. **Single-Question Structure (NO Top Gate Blockquote, NO `"X, Y, and Z"` 3-Theorem Titles):**
-   - Open (`# <Single-Question Title>`) with **two short plain-math paragraphs (`<= 150`w, `0-2` delta `Author Year` citations, zero Title-Case slogans)** stating the question, single Main Theorem, and Charter-anchored setting (`[OBJECT SWITCH: ...]` if modified from Charter §1-§2).
-   - Put **1 plain intuition sentence after every new definition** and write `1` justified step per line (`<= 2` helper lemmas -> `1` Main Theorem + `<= 1-2` short corollaries; omit `## Referee Verdict`).
-   {wrapper_prose_rule}{unify_extra}
-3. **Certificate Honesty:** State in 1 sentence what finite checks verified vs. your infinitary proof; symmetry-average any LP dual vector into a human-checkable proof.
-4. **Hypothesis-Sharpness Triad (`used_hypotheses_audit`) & `delicate_step_to_check`:** For EVERY hypothesis $H$ in your Main Theorem header, either **(a)** drop $H$ if unused, **(b)** include a `2-5` line separating counterexample failing without $H$, or **(c)** state `Open sharpness:` in 1 candid sentence; flag your single most delicate deduction step in `delicate_step_to_check`.
+GEMINI-FIRST WORKING-NOTE FORMAT (`{draft_rel_path}`, TARGET `1,200-2,000` BODY WORDS, HARD BODY `<= {body_cap_kb}` KB / `<= 2,200` WORDS; FINAL CAP `{eff_cap_kb}` KB AFTER FOOTER!)
+1. Write ONLY to `{draft_rel_path}` (plus stdlib `{checks_dir}/verify_cycle{cycle_num}_<slug>.py` or `{checks_dir}/testbed.py <= 300L`). Never edit `{state_path}`, `{results_path}`, `{backlog_path}`, `LITERATURE.md`, or `.tex` files; never run `git` or shell `Get-Item`/`Measure-Object`/`wc` loops.
+2. **Unambiguous LLM Slice-Reading Structure (Override `U35.1`):**
+   - Open (`# <Single-Question Title>`) with **two concise plain-math paragraphs (`<= 140` words, inline `Author Year` citations)** stating the exact question, main result, and Charter-anchored setting.
+   - Put **1 plain intuition sentence after every new definition** (separate fixed input data from posited model structure; zero dangling symbols!).
+   - **MANDATORY HEADER ON EVERY LEMMA AND THEOREM:** Prefix EVERY Lemma, Proposition, and Main Theorem with an explicit 1-line metadata tag:
+     `[Ambient: <exact object/category> | Foundation: <ZF / ZFC / ZF+BPI / ...> | Frozen-Quantifiers: <what is held fixed vs. universal>]`
+   - **MANDATORY STEP PROVENANCE & 1-STEP-PER-LINE DERIVATIONS:** Tag key proof steps explicitly with `[PROVED HERE]`, `[VERIFIED-INTERNAL: Cycle N]`, `[CITES: Author Year Thm X]`, or `[CONDITIONAL ON VERBATIM CHECK: Author Year Thm X]` (for unread paywalled citations!). Keep paragraphs `<= 130` words and lines naturally wrapped (`<= 450` B — NO 1,000-byte single-line walls!).
+   - Keep `<= 2` helper lemmas -> `1` Main Theorem (`<= 2` non-equivalence numbered parts unless TFAE!) -> concise `## Sharpness & Separating Examples` (`<= 220` words).
+   - **DO NOT WRITE DUPLICATED AUDIT BOILERPLATE IN THE NOTE BODY (`U35.2`):** Omit `## What Survives Removing the Wrapper?`, omit `## Referee Verdict`, and omit 600-word `## Hypothesis-Sharpness Triad` essays — return `used_hypotheses_audit` and `verifier_scope` cleanly in `EXPLORER_SCHEMA` JSON so Python renders ONE unified `## Audit & Verification Footer`!{unify_extra}
+3. **Finite Probes, Scaling Towers & Canonicity (`U9`, `U20.2`, `U36`):**
+   - Before writing `Open sharpness:` on ANY finite lattice/poset/polytope/frame question, run a `< 10s` stdlib interval-propagation or quotient-reduction probe (and for inductive/projective bounds `C^* = sup_n C^*(F_n)` or 2-copy products, run an `n=2,3,4` symmetry-orbit probe!).
+   - If an existence/representation theorem uses arbitrary auxiliary coordinates/choices, tag it `[COORDINATE-DEPENDENT EXISTENCE]`.
+   - If claiming to refute/correct a Charter §3 `.tex` file line, **quote the exact 1-2 sentences verbatim** (`>= 20` chars) and verify $\\pm 40$ surrounding lines (`U3.3`)!
+4. Fill `closed_backlog_items` (exact title prefixes of any `IDEA_BACKLOG.md` items closed), `used_hypotheses_audit`, `verifier_scope` (1 sentence separating finite script coverage from infinitary proof), and `delicate_step_to_check` in `EXPLORER_SCHEMA`.
 5. {ROLE_SAFETY_REMINDER}
 """
 
@@ -3950,6 +5945,7 @@ WRITING & VERIFICATION RULES (`{draft_rel_path}`, TARGET `14-22` KB, HARD `< 27`
             bundle_txt: str,
             macro_agenda: str,
             state_oversized: bool,
+            state_val_violations: List[str],
             deferred_leads_list: List[str],
             explorer_carbon_note: str,
             prover_audit_notes: str,
@@ -3958,6 +5954,7 @@ WRITING & VERIFICATION RULES (`{draft_rel_path}`, TARGET `14-22` KB, HARD `< 27`
             results_tail: str,
             is_unify_pass: bool,
             rebuttal_context: str = "",
+            testbed_status_note: str = "",
         ) -> str:
             dp_obj = Path(draft_rel_path)
             d_bytes = dp_obj.stat().st_size if dp_obj.is_file() else 0
@@ -3970,53 +5967,68 @@ WRITING & VERIFICATION RULES (`{draft_rel_path}`, TARGET `14-22` KB, HARD `< 27`
                 mid_l = max(1, d_lines // 2)
                 end_l = max(mid_l + 1, d_lines)
                 draft_read_instr = (
-                    f"Read `{draft_rel_path}` (`{d_bytes // 1024} KB`, `{d_lines}` lines `> 34 KB` safety threshold) "
+                    f"Read `{draft_rel_path}` (`{d_bytes // 1024} KB`, `{d_lines}` lines `> 34 KB`) "
                     f"in **TWO exact `read_file` calls** — `(1) StartLine=1, EndLine={mid_l}` and "
-                    f"`(2) StartLine={mid_l + 1}, EndLine={end_l}` — so ZERO bottom proof lines are truncated at 46 KB"
+                    f"`(2) StartLine={mid_l + 1}, EndLine={end_l}`"
                 )
             else:
                 draft_read_instr = f"Read `{draft_rel_path}` in full (`1` `read_file` call)"
             bl_w, bl_l = get_backlog_word_line_counts()
+            prune_reasons = list(state_val_violations or [])
+            if state_oversized:
+                prune_reasons.append("exceeded inlined UTF-8 bundle cap")
             prune_alert = (
-                f"\n⚠️ MANDATORY `{state_path}` PRUNING: `{state_path}` exceeded its byte budget! "
-                f"Use `write_file(Overwrite=True)` to rewrite `{state_path}` cleanly below `1,600` words "
-                f"(`<= 8` active rows in §2), moving superseded rows into `## 5. Superseded & Retired Formulations`!\n"
-                if state_oversized
+                f"\n⚠️ MANDATORY `{state_path}` ANTI-GAMING PRUNING (`W4-4`): Violations detected: "
+                f"{'; '.join(prune_reasons)}. Use `write_file(Overwrite=True)` to rewrite `{state_path}` "
+                f"strictly below `14,000` B / `1,800` words / `220`-word spine / `<= 5` auxiliary symbols "
+                f"(`<= 2` per row) / `<= 8` §2 rows (`1` theorem & `<= 2` note links per row), parking "
+                f"reusable lemmas in `### 2b. Verified Reusable Helper Lemmas` and companion threads in `{companion_parking_path}`!\n"
+                if prune_reasons
                 else ""
             )
             deferred_block = (
-                f"Deferred single-tension side-leads to park selectively (top 1-3 genuine leads, 2-3 lines each) in `{backlog_path}` "
-                f"(currently {bl_w} words, {bl_l} lines — budget <= 1,200w; DO NOT run shell wc/Measure-Object!):\n"
+                f"Deferred single-tension side-leads to park selectively (top 1-3 genuine leads) in `{backlog_path}` "
+                f"(currently {bl_w}w / {bl_l}L — cap `<= 1,200`w):\n"
                 + "\n".join(f"- {dl}" for dl in deferred_leads_list[:4])
                 if deferred_leads_list
-                else f"No new `deferred_leads` to add to `{backlog_path}` (currently {bl_w}w, {bl_l}L — budget <= 1,200w)."
+                else f"No new `deferred_leads` to add to `{backlog_path}` (currently {bl_w}w / {bl_l}L)."
             )
             unify_check = (
-                "\n- **UNIFICATION PASS AUDIT:** Verify this draft proves ONE unifying engine lemma / comparison functor / downward drop (NO Master Survey Tables, NO horizontal ports!), updates `### Canonical Paper Definition Spine` in `RESEARCH_STATE.md` §1, and moves `>= 2` subsumed lists/rows into `## 5. Superseded & Retired Formulations` (`retired_formulations`)!"
+                "\n- **UNIFICATION PASS AUDIT (`U17`, `U34`, `W4-1`):** Verify this draft proves ONE unifying engine lemma / "
+                "morphism factorization / downward drop (NO Master Survey Tables, NO horizontal ports!), checks `U34` "
+                "axiom-independence (`C_{-i} |- C_i`), updates `### Active Working Spine (Provisional — Open to Falsification)` "
+                "in `RESEARCH_STATE.md` §1 (`<= 220` w, self-contained numbered clauses + 3-line Classical Collapse Check + "
+                "Clause-Deletion Witnesses; NO premature `LOCKED` claims!), and lists ONLY genuinely pre-existing §1-§2 "
+                "formalisms moved to §5 in `retired_formulations` (newly proved obstructions go to §4!)."
                 if is_unify_pass
                 else ""
             )
             carbon_guidance = (
-                f"CARBON HIGH ESCALATION (`carbon_budget_remaining={carbon_budget_remaining}`): "
-                "Set `escalate_to_carbon: true` ONLY for a deep unresolved `GAP` crux on a core Charter theorem, "
-                "AND verify in `carbon_prompt_brief` that all proposed inputs are **100% Charter-native/spatial** "
-                "(zero smuggled pointless meets like `L(R1) /\\ L(R2)` and zero unrequested `CH`/`MA` axioms!)."
-                if (carbon_budget_remaining > 0 and not str(cycle_id_label).startswith("carbon-"))
+                f"CARBON HIGH ESCALATION (`carbon_budget_remaining={cur_carbon_budget}`): "
+                "Set `escalate_to_carbon: true` ONLY for a deep unresolved `GAP` crux on a core Charter theorem "
+                "(cap `carbon_prompt_brief <= 160` words, 1 theorem, 100% Charter-native/spatial inputs, zero `CH`/`MA`!)."
+                if (cur_carbon_budget > 0 and not str(cycle_id_label).startswith("carbon-"))
                 else "CARBON HIGH ESCALATION: Set `escalate_to_carbon: false`."
             )
             rebuttal_hdr = (
-                f"\nPOST-REBUTTAL RE-VERIFICATION CONTEXT (CHECK WHETHER THE EXACT GAP WAS CLOSED OR HONESTLY RESTRICTED! "
-                f"When updating `{state_path}` §2, replace or update `{cycle_id_label}`'s pre-rebuttal `[GAP]` row in place rather than duplicating it.):\n{rebuttal_context}\n"
+                f"\nPOST-REBUTTAL RE-VERIFICATION CONTEXT (CHECK WHETHER THE EXACT GAP/ERRATA WAS CLOSED OR RESTRICTED! "
+                f"Update `{cycle_id_label}`'s existing §2 row in place rather than duplicating it.):\n{rebuttal_context}\n"
                 if rebuttal_context
                 else ""
             )
-            return f"""You are the **One-Shot Cold Hostile Referee & Subtractive State Ratchet** for `{cycle_id_label}` (track: `{track_label}`, primary foundation: `{primary_foundation}`).
-You have a fresh context window and ZERO authorship loyalty to `{draft_rel_path}` (candidate: `{node_title_hint}`, angle: `{winning_angle_hint}`).{rebuttal_hdr}
+            tb_hdr = f"\nTESTBED REGRESSION STATUS: {testbed_status_note}\n" if testbed_status_note else ""
+            return f"""You are the **Strictly Read-Only Cold Hostile Referee & Subtractive State Ratchet** for `{cycle_id_label}` (track: `{track_label}`, primary foundation: `{primary_foundation}`).
+You have a fresh context window and ZERO authorship loyalty to `{draft_rel_path}` (candidate: `{node_title_hint}`, angle: `{winning_angle_hint}`).{rebuttal_hdr}{tb_hdr}
 
-CANDIDATE DRAFT & PROVER CRUX HANDOFF (DO NOT REWRITE OR COPY `{draft_rel_path}` — PYTHON RENAMES IT AUTOMATICALLY!)
-- {draft_read_instr}, plus any cited `references/notes/*.md` outlines, `{checks_dir}/testbed.py` (`<= 250L` stdlib if edited), or flattened `{checks_dir}/_tmp_arxiv_*_flat.tex` slices needed to verify every deduction and citation (avoid raw `read_file` on `> 2.5 MB` binary PDFs!).
-- **DO NOT call `write_file` to copy `{draft_rel_path}` to a new filename!** Python atomically renames `{draft_rel_path}` using `clean_slug` (or deletes it on `SLOP_DISCARD`). Only use `edit_file` on `{draft_rel_path}` if patching a minor `<= 5`-line localized erratum or restricting an over-broad header quantifier to the verified domain.
+STRICT READ-ONLY DRAFT LOCK (`U3.1`, `W4-11` — PYTHON ENFORCES `sha256` RESTORE!)
+- {draft_read_instr}, plus any cited `references/notes/*_outline.md`, `references/arxiv_tex/*_flat.tex`, or `{checks_dir}/testbed.py`.
+- **DO NOT edit, overwrite, or copy `{draft_rel_path}`!** Python enforces read-only `sha256` integrity on `{draft_rel_path}` and restores any modification. Your sole job on `{draft_rel_path}` is **hostile falsification**:
+  - If you find a localized `<= 5`-line domain/quantifier/typo/citation slip, grade **`rigor_verdict = "MINOR_ERRATA"`** (Python routes it back to the hot-cache Prover for a fast 8-minute fix!).
+  - If you find a real deductive gap, counterexample, broken manuscript invariant, or unverified black box, grade **`"GAP"`** or **`"REFUTED"`** honestly!
+  - Python atomically renames `{draft_rel_path}` using `clean_slug` and unconditionally writes `## Audit & Verification Footer`.
 {prover_audit_notes}
+
+{TWO_SIDED_SEARCH_WEB_RULE}
 
 SESSION MACRO-AGENDA
 {macro_agenda}
@@ -4025,7 +6037,7 @@ SESSION MACRO-AGENDA
 {prune_alert}
 {sibling_tracks_block}
 
-PRIOR-ART SEARCH LEDGER FROM PI CRITIC (DO NOT RE-RUN THESE QUERIES; CAP `search_web` TO `0-3` SUB-LEMMA CHECKS!)
+PRIOR-ART SEARCH LEDGER FROM PI CRITIC (DO NOT REPEAT; CAP `search_web` TO `0-3` NATURAL-LANGUAGE SUB-LEMMA CHECKS!)
 {pi_search_notes}
 
 LOCAL LITERATURE DIGEST & `RESULTS.tsv` TAIL (DO NOT edit `{results_path}`!)
@@ -4035,31 +6047,31 @@ LOCAL LITERATURE DIGEST & `RESULTS.tsv` TAIL (DO NOT edit `{results_path}`!)
 ```
 
 ORDER-ENFORCED HOSTILE AUDIT (COMMIT TO FACTS BEFORE VERDICT ENUMS!)
-1. **Fill `what_survives_removing_wrapper`, `top_level_theorem_count`, `unbundled_clause_count`, `ambient_change_kind`, `uses_extra_set_axioms_beyond_charter`, `relies_on_unconceptualized_numerical_certificate`, and `hostile_rejection_case` FIRST:**
-   - State what `{draft_rel_path}` says on concrete classical objects once wrappers are removed + closest `Author Year` (`"Purely classical note (no elevated wrapper)."` if `framework_role == "NOT_APPLICABLE"`).
-   - `top_level_theorem_count`: count distinct non-equivalent claims/clauses (`(i) <=> (ii) <=> (iii)` on *one* ambient object = `1`; bundled clauses on separate setups/hypotheses = `2` or `3`; `>= 3` on a non-unification pass clamps to `NEEDS_RECAST`!).
-   - `unbundled_clause_count`: count unbundled atomic axiom/condition clauses (`0` if not an axiomatisation/condition list; `>= 6` without a unifying universal property -> `NEEDS_RECAST`).
-   - `ambient_change_kind`: classify strictly vs. **Charter §1, §2 & §6** (`CHARTER_NATIVE` | `DOWNWARD_DROP` | `CHARTER_PROTOTYPE` | `HORIZONTAL_EXTENSION` — flag any unrequested problem family like off-Charter DAGs as `HORIZONTAL_EXTENSION`!).
-   - `uses_extra_set_axioms_beyond_charter`: `true` if the headline proof assumes `CH`, `MA`, $\\operatorname{{cov}}(\\mathcal{{M}})=\\mathfrak{{c}}$, $\\operatorname{{non}}(\\mathcal{{N}})=\\mathfrak{{c}}$, $V=L$, etc. not authorized by Charter §2.
-   - `relies_on_unconceptualized_numerical_certificate`: `true` if the headline claim depends on a hardcoded `>= 8`-term numerical/LP dual table without a human-checkable structural proof.
-   - `hostile_rejection_case`: strongest case for an unclosed proof gap (aim a `< 10s` stdlib probe `{checks_dir}/verify_{str(cycle_id_label).replace('-', '')}_<slug>.py` at `delicate_step_to_check` when finite-testable!), missing Hypothesis-Sharpness witness, subobject/hull erasure, smuggled pointless input, or reduction to `Author Year`.{unify_check}
-2. **Rigor (`VERIFIED` | `GAP` | `REFUTED`):**
-   - Verify pointed/structured equivalences on chosen data $(I,\\otimes,\\dagger,\\text{{cone}})$, Hypothesis-Sharpness Triad accuracy, and transitive `[CITES: Author Year]` pillars. Patch `<= 5`-line localized errata inline (`VERIFIED`); grade unresolved bottlenecks **`GAP`** honestly.
-3. **4-Tier Novelty & `framework_role` Decision Table (DO NOT RUBBER-STAMP `NONTRIVIAL_BRIDGE`!):**
-   - **Tier 1 (`TRIVIAL_REPACKAGING` + `DECORATIVE_PORT`):** Peeling conservative wrappers reduces to a known classical theorem with zero proof compression.
-   - **Tier 2 (`SHARPENS_PRIOR_ART` + `DECORATIVE_PORT` / `CONSTRUCTIVE_ONLY`):** Pointlessness/non-classicality was smuggled into the input hypothesis (e.g. disjoint-dense sublocale meet $\\mathsf{{L}}R_1 \\wedge \\mathsf{{L}}R_2$ instead of one spatial $R$), or Choice-free reproof of a known classical theorem on a classical-default track.
-   - **Tier 3 (`SHARPENS_PRIOR_ART` + `LOAD_BEARING_CLASSICAL` | `UNIFYING_CONCEPT` | `NOT_APPLICABLE`) — *Expected default for `~60-70%` of solid verified passes*:** Incremental generalizations within an already-opened framework (e.g. tree/star -> laminar/quotient); finite-prototype switchboard calculations; constructions requiring extra set axioms (`CH`, `MA`, $\\operatorname{{cov}}(\\mathcal{{M}})=\\mathfrak{{c}}$) beyond Charter ZFC; cleaner reproofs of an existing project lemma.
-   - **Tier 4 (`NONTRIVIAL_BRIDGE` / `GENUINELY_NEW`):** Strictly reserved for **(a)** a non-trivial equivalence/obstruction between **two independently defined structures** in pure Charter foundations, OR **(b)** one minimal-ambient engine lemma retiring **`>= 2` prior notes/proof chains** into `{state_path}` §5 (note: `"UNIFYING_CONCEPT"` with `0` `retired_formulations` on a non-unify pass is automatically clamped!).
-4. **Charter-Anchored `next_cycle_focal_tension` & Delta-Only `chat_update` (`<= 140` words, `0-2` external citations):**
-   - Prefix `next_cycle_focal_tension` with the exact Charter anchor it serves (e.g. `[Charter §1] ...` or `[Charter §6 #2] ...`). **FORBIDDEN:** setting a `HORIZONTAL_EXTENSION` `next_cycle_focal_tension` while any Charter §1/§6 frontier remains open! Advance across `SESSION MACRO-AGENDA` / `{state_path}` §3 with a 1-line `Pruned so far:` necessary condition.
+1. **Fill `what_survives_removing_wrapper`, `scope_boundary_caveat`, `top_level_theorem_count`, `unbundled_clause_count`, `ambient_change_kind`, `uses_extra_set_axioms_beyond_charter`, `relies_on_unconceptualized_numerical_certificate`, `tautology_clause_detected`, and `hostile_rejection_case` FIRST:**
+   - `what_survives_removing_wrapper`: concrete classical specialization + closest `Author Year` (`"Purely classical note (no elevated wrapper)."` if `framework_role == "NOT_APPLICABLE"`).
+   - `scope_boundary_caveat` (`U33.1`): 1 mandatory sentence naming **what structure is erased, frozen, or does NOT lift** against `RESEARCH_STATE.md` §2 and `testbed.py` (e.g., single-table vs. simultaneous multi-measurement coexistence; algebraic drawing vs. continuous ambient valuation).
+   - `top_level_theorem_count`: count distinct non-equivalent claims (`>= 2` on non-unify passes clamps to `NEEDS_RECAST`!).
+   - `tautology_clause_detected` (`U33.2`): `true` if ANY numbered horn/clause of the Main Theorem follows in `<= 3` lines solely from background covering/positivity/normalization axioms without using the named construction!
+   - `hostile_rejection_case`: run a `< 10s` stdlib probe `{checks_dir}/verify_{str(cycle_id_label).replace('-', '')}_referee.py` targeting `delicate_step_to_check` or cross-section invariants when finite-testable!{unify_check}
+2. **Rigor (`VERIFIED` | `MINOR_ERRATA` | `GAP` | `REFUTED`) & Verbatim `.tex` / Citation Gates:**
+   - Verify `[Ambient | Foundation | Frozen-Quantifiers]` headers on every Lemma/Theorem, meaningful-domain map typing (`U17.5`), pointed equivalences, Hypothesis-Sharpness accuracy, and transitive `[CITES: Author Year]` pillars (flag unread paywalled dependencies as `[CONDITIONAL ON VERBATIM CHECK: Author Year Thm X]`).
+   - **Verbatim `.tex` Quote Gate (`U3.3`):** If the draft claims to refute/correct a Charter §3 `.tex` file line, verify it quotes 1-2 sentences verbatim AND inspect $\\pm 40$ surrounding lines of that `.tex` file yourself!
+   - If this verified pass refutes a working hypothesis currently stated inside `TRACK_CHARTER.md` or `PROJECT_CHARTER.md`, record the exact 1-line refutation in `reconcile_charter_hypothesis_refutation` (`U21.2`, else `""`).
+3. **4-Tier Novelty & `framework_role` Decision Table:**
+   - **Tier 1 (`TRIVIAL_REPACKAGING` + `DECORATIVE_PORT`):** Peeling wrappers reduces to a known classical theorem with zero compression.
+   - **Tier 2 (`SHARPENS_PRIOR_ART` + `DECORATIVE_PORT` / `CONSTRUCTIVE_ONLY`):** Pointlessness smuggled into input or Choice-free reproof on a classical-default track.
+   - **Tier 3 (`SHARPENS_PRIOR_ART` + `LOAD_BEARING_CLASSICAL` | `UNIFYING_CONCEPT` | `NOT_APPLICABLE`):** Expected default (`~60-70%`) for incremental generalizations, finite switchboards, extra set axioms beyond Charter, or cleaner reproofs.
+   - **Tier 4 (`NONTRIVIAL_BRIDGE` / `GENUINELY_NEW`):** Strictly reserved for a non-trivial equivalence/obstruction between two independently defined structures in Charter foundations, OR one unifying engine lemma retiring `>= 2` pre-existing §1-§2 formulations into §5.
+4. **Charter-Anchored `next_cycle_focal_tension` & Human-Facing Tag-Free `chat_update` (`<= 140` words, `0-2` delta citations):**
+   - Prefix `next_cycle_focal_tension` with its Charter anchor (`[Charter §1] ...`).
    - {explorer_carbon_note} {carbon_guidance}
-   - **`chat_update` (`3-4` bullets, `<= 140` words, max `3-4` symbols, `0-2` delta-only external citations):** Strict rendered LaTeX (`$...$` / `$$...$$`, escape JSON backslashes as `\\\\`, ZERO backticked math, expand acronyms on first use, 1 plain sentence anchoring any new object concretely).
+   - **`chat_update` (`3-4` bullets, `<= 140` words, pure tag-free paper-introduction prose):** Strict rendered LaTeX (`$...$` / `$$...$$`, escape JSON backslashes as `\\\\`, ZERO backticked math, ZERO internal bracket tags, ZERO `LOCKED`/promotional slogans, expand acronyms on first use, 1 plain sentence anchoring any new object concretely).
 
-SUBTRACTIVE `RESEARCH_STATE.md`, `IDEA_BACKLOG.md` & `LITERATURE.md` UPDATE (NO `RESULTS.tsv` EDIT, NO `git`, NO SHELL `wc`/`Measure-Object`!)
-1. Update `{state_path}` (`<= ~1,800` words, `<= 250` lines — **prefer `write_file(Overwrite=True)`** when retiring multiple §2 rows into §5!):
-   - Maintain a **`### Canonical Paper Definition Spine`** (`8-14` lines of self-contained math prose/LaTeX in §1 stating the single active foundational definition §2 of the paper would print), keep `<= 1-2` active lists per Charter target object, `<= 3` `[CYCLE-AUXILIARY: C<k>]` concepts total, and `<= 8` active §2 rows, moving superseded formulations to `## 5. Superseded & Retired Formulations` (`retired_formulations`).
-   - NEVER stamp `[CHARTER-NATIVE]` onto cycle-introduced auxiliary objects. Keep `## 3. Open Frontiers` anchored to **Charter §1's `Original frontier` at #1** with `Pruned so far:` annotations!
-2. {deferred_block}
+SUBTRACTIVE `RESEARCH_STATE.md`, `IDEA_BACKLOG.md`, `AUDIT_LEDGER.tsv` & `LITERATURE.md` UPDATE (NO `RESULTS.tsv` EDIT, NO `git`!)
+1. Update `{state_path}` strictly within anti-gaming limits (`<= 14,000` B, `<= 1,800` w, `### Active Working Spine (Provisional — Open to Falsification) <= 220` w, `<= 5` individual `[CYCLE-AUXILIARY]` symbols total / `<= 2` per row, `<= 8` §2 rows with **`1` theorem / `<= 2` note links per row**; park reusable verified helper lemmas in `### 2b. Verified Reusable Helper Lemmas` (`U16`) and companion-paper results in `{companion_parking_path}`).
+   - List ONLY genuinely pre-existing §1-§2 formulations moved to §5 in `retired_formulations` (newly proved obstructions go to §4!).
+   - Mark closed Charter §3 frontiers `[CLOSED BY {cycle_id_label}]` cleanly (`W4-19a`); keep open frontiers anchored to Charter §1 with `Pruned so far:` notes.
+2. {deferred_block} Also return matched backlog titles in `closed_backlog_items` and any verified/repaired/refuted manuscript claims in `audit_ledger_updates`.
 3. Cache newly verified papers as 1-line (`<= 250` chars) entries in `references/LITERATURE.md` (`## 1. Paywalled / Institutional-Access PDFs Only` at TOP; never list free `arXiv:` links under §1!).
 4. {ROLE_SAFETY_REMINDER}
 """
@@ -4082,17 +6094,60 @@ SUBTRACTIVE `RESEARCH_STATE.md`, `IDEA_BACKLOG.md` & `LITERATURE.md` UPDATE (NO 
             is_carbon_pass: bool = False,
             defer_commit_on_first_carbon_gap: bool = False,
             rebuttal_context: str = "",
+            prover_meta: Optional[Dict[str, Any]] = None,
+            pass_start_epoch: Optional[float] = None,
         ) -> dict:
-            """Step B Cold Hostile Referee (+ 0-cost-when-verified hot-cache `GAP` rescue), Clamp, Promotion & Commit."""
-            global consecutive_errors, cycles_since_meta, last_completed_at_hm
-            global last_commit_sha, last_chat_update, last_cycle_record
-            global verified_passes_this_session, regular_cycles_this_session, notes_since_last_unify
-            global next_cycle_focal_tension, last_macro_direction, opening_spine_locked
+            """Step B Strictly Read-Only Cold Hostile Referee (`sha256` draft lock), `testbed.py` Gate, Rebuttal, Clamp & Commit."""
+            nonlocal consecutive_errors, cur_cycles_since_meta, last_completed_at_hm
+            nonlocal last_commit_sha, last_chat_update, last_cycle_record
+            nonlocal cur_verified_passes, cur_attempted_passes, cur_regular_cycles
+            nonlocal cur_notes_since_unify, cur_working_spine_consolidated
+            nonlocal next_cycle_focal_tension, last_macro_direction
+            nonlocal cur_pass_durations, cur_min_cycle_margin, cur_wrapup_reserve
+            nonlocal cur_charter_refutation_alert
+
+            # Snapshot pre-cycle `RESEARCH_STATE.md` identifiers & anti-gaming status (`W4-1`, `W4-4`)
+            pre_state_text = (
+                Path(state_path).read_text(encoding="utf-8", errors="replace")
+                if Path(state_path).is_file()
+                else ""
+            )
+            pre_cycle_state_ids = extract_state_active_identifiers(pre_state_text)
+            pre_state_val = validate_research_state_md(pre_state_text) if pre_state_text else {"violations": []}
+
+            # Auto-wrap any overlong plain prose lines (> 500 B) BEFORE Referee & byte analysis (`W4-2`)
+            dp_pre = Path(draft_rel_path)
+            if dp_pre.is_file():
+                try:
+                    raw_pre = dp_pre.read_text(encoding="utf-8", errors="replace")
+                    wrapped_pre, w_cnt = wrap_overlong_prose_lines(raw_pre, max_line_bytes=500)
+                    if w_cnt > 0 and wrapped_pre != raw_pre:
+                        with dp_pre.open("w", encoding="utf-8", newline="\n") as f:
+                            f.write(wrapped_pre)
+                        wlog(f"Auto-wrapped {w_cnt} overlong prose line(s) in '{draft_rel_path}'")
+                except Exception:
+                    pass
+
+            # Snapshot `sha256(_draft_*)` BEFORE Cold Hostile Referee (`U3.1` read-only enforcement!)
+            def _snapshot_draft(p: Path) -> Tuple[Optional[bytes], str]:
+                if not p.is_file():
+                    return None, ""
+                b = p.read_bytes()
+                return b, hashlib.sha256(b).hexdigest()
+
+            def _restore_draft_if_modified(p: Path, orig_bytes: Optional[bytes], orig_sha: str) -> bool:
+                if orig_bytes is None:
+                    return False
+                if not p.is_file() or hashlib.sha256(p.read_bytes()).hexdigest() != orig_sha:
+                    p.write_bytes(orig_bytes)
+                    return True
+                return False
 
             bundle_now, state_oversized_now = build_charter_and_state_bundle(44000)
             lit_now = build_literature_digest()
             tail_now = read_results_tail(8)
 
+            orig_b, orig_sha = _snapshot_draft(Path(draft_rel_path))
             ref_prompt = build_cold_referee_prompt(
                 str(cycle_id_val),
                 draft_rel_path,
@@ -4101,6 +6156,7 @@ SUBTRACTIVE `RESEARCH_STATE.md`, `IDEA_BACKLOG.md` & `LITERATURE.md` UPDATE (NO 
                 bundle_now,
                 active_direction,
                 state_oversized_now,
+                pre_state_val.get("violations", []),
                 deferred_leads_list,
                 explorer_carbon_note,
                 prover_audit_notes,
@@ -4116,33 +6172,72 @@ SUBTRACTIVE `RESEARCH_STATE.md`, `IDEA_BACKLOG.md` & `LITERATURE.md` UPDATE (NO 
                 role=f"Cold Hostile Referee ({track_label}/{cycle_id_val})",
                 stage_timeout_sec=STAGE_TIMEOUT_REFEREE_SEC,
             )
+            if _restore_draft_if_modified(Path(draft_rel_path), orig_b, orig_sha):
+                wlog(
+                    f"Read-only Referee guard (`U3.1`): restored '{draft_rel_path}' modified inline by Cold Referee!"
+                )
             merge_pdfs(ref_res.get("requested_pdfs", []))
 
-            # Branch 1: Conditional Hot-Cache In-Workflow Round-2 `GAP` Rebuttal (`0` cost on `VERIFIED`!)
+            # Deterministic Verbatim `.tex` Quote Gate (`U3.3`)
+            if Path(draft_rel_path).is_file():
+                vq_ok, vq_err = check_verbatim_tex_quote_gate(
+                    Path(draft_rel_path).read_text(encoding="utf-8", errors="replace")
+                )
+                if not vq_ok and ref_res["rigor_verdict"] == "VERIFIED":
+                    ref_res["rigor_verdict"] = "MINOR_ERRATA"
+                    ref_res["gaps_or_counterexamples"] = (
+                        f"{vq_err} {ref_res.get('gaps_or_counterexamples', '')}".strip()
+                    )
+                    wlog(f"Verbatim .tex Quote Gate flagged '{draft_rel_path}' as MINOR_ERRATA")
+
+            # Deterministic `testbed.py` Regression Gate (`U2.2`) on spine updates / baseline retirements
+            genuine_ret_pre, _ = validate_retired_formulations(
+                ref_res.get("retired_formulations"), pre_cycle_state_ids
+            )
+            if is_unify_pass or len(genuine_ret_pre) >= 1:
+                tb_ok, tb_msg = run_testbed_regression_gate(timeout_sec=15)
+                if not tb_ok:
+                    wlog(f"Executable testbed.py REGRESSION FAILURE ({cycle_id_val}): {tb_msg}")
+                    ref_res["rigor_verdict"] = "GAP"
+                    ref_res["gaps_or_counterexamples"] = (
+                        f"[TESTBED.PY REGRESSION FAILURE]: {tb_msg}. "
+                        f"{ref_res.get('gaps_or_counterexamples', '')}"
+                    ).strip()
+                    cur_working_spine_consolidated = False
+
+            # Branch 1: Deadline-Safe Hot-Cache In-Workflow Prover Repair (`MINOR_ERRATA >= 10m`, `GAP/REFUTED >= 20m`, `W4-11`, `W4-22`)
             rem_for_rebuttal = (session_deadline_epoch - time.time()) / 60.0
+            rig_now = str(ref_res.get("rigor_verdict") or "GAP")
+            min_rem_needed = 10.0 if rig_now == "MINOR_ERRATA" else 20.0
+            reb_timeout_sec = (
+                STAGE_TIMEOUT_MINOR_REBUTTAL_SEC
+                if rig_now == "MINOR_ERRATA"
+                else STAGE_TIMEOUT_REBUTTAL_SEC
+            )
             if (
                 not is_carbon_pass
                 and hot_prover_handles is not None
                 and hot_prover_key in hot_prover_handles
-                and ref_res["rigor_verdict"] in ("GAP", "REFUTED")
+                and rig_now in ("MINOR_ERRATA", "GAP", "REFUTED")
                 and ref_res["clarity_verdict"] != "SLOP_DISCARD"
                 and Path(draft_rel_path).is_file()
-                and rem_for_rebuttal >= 35.0
+                and rem_for_rebuttal >= min_rem_needed
             ):
-                phase(f"Cycle {cycle_id_val} Round 2c: Hot-Cache GAP Rebuttal ({hot_prover_key}, {track_label})")
-                log(
-                    f"Cycle {cycle_id_val} hit {ref_res['rigor_verdict']}; running 1 surgical hot-cache Prover rebuttal turn (rem={rem_for_rebuttal:.1f}m)"
+                phase(f"Cycle {cycle_id_val} Round 2c: Hot-Cache {rig_now} Repair ({hot_prover_key}, {track_label})")
+                wlog(
+                    f"Cycle {cycle_id_val} hit {rig_now}; running 1 surgical hot-cache Prover turn "
+                    f"(rem={rem_for_rebuttal:.1f}m, cap={reb_timeout_sec / 60.0:.0f}m)"
                 )
-                rebuttal_prompt = f"""The Cold Hostile Referee audited `{draft_rel_path}` and graded it **`{ref_res['rigor_verdict']}`** (`{ref_res['clarity_verdict']}`).
+                rebuttal_prompt = f"""The Read-Only Cold Hostile Referee audited `{draft_rel_path}` and graded it **`{rig_now}`** (`{ref_res['clarity_verdict']}`).
 
-HOSTILE REFEREE OBJECTION & EXACT GAP / COUNTEREXAMPLE
+HOSTILE REFEREE OBJECTION & EXACT GAP / ERRATA / COUNTEREXAMPLE
 - Hostile rejection case: {ref_res['hostile_rejection_case']}
-- Exact gaps or counterexamples: {ref_res['gaps_or_counterexamples']}
+- Exact gaps / errata / counterexamples: {ref_res['gaps_or_counterexamples']}
 - Sore thumbs / hypotheses: {ref_res['sore_thumbs_and_hypotheses']}
 
-ONE-TURN SURGICAL REPAIR OR DOMAIN RESTRICTION (`<= 15` MINUTES — ZERO HAND-WAVING!)
-1. Update `{draft_rel_path}` in place: EITHER (a) supply the exact missing rigorous proof step / finite check closing the Referee's objection cleanly, OR (b) restrict your theorem's quantifiers/hypotheses honestly to the exact verified domain (recording the counterexample boundary cleanly as a sharp obstruction).
-2. Do NOT bloat `{draft_rel_path}`, do NOT run shell byte-counting commands, and do NOT touch `{state_path}`, `{results_path}`, or `git`.
+ONE-TURN SURGICAL REPAIR OR DOMAIN RESTRICTION (`<= {int(reb_timeout_sec // 60)}` MINUTES — ZERO HAND-WAVING!)
+1. Update `{draft_rel_path}` in place: EITHER (a) close the exact missing step / localized erratum / verbatim `.tex` quote cleanly (confirming `testbed.py` passes!), OR (b) restrict your theorem's quantifiers/hypotheses honestly to the exact verified domain.
+2. Keep Gemini-first `[Ambient | Foundation | Frozen-Quantifiers]` headers and do NOT bloat `{draft_rel_path}`; never touch `{state_path}`, `{results_path}`, or `git`.
 3. {WORKSPACE_TOOL_PATH_RULE} Call `finish` matching `EXPLORER_SCHEMA` and reply with ONE word (`Done.`).
 """
                 reb_ok = False
@@ -4153,29 +6248,35 @@ ONE-TURN SURGICAL REPAIR OR DOMAIN RESTRICTION (`<= 15` MINUTES — ZERO HAND-WA
                         hot_prover_key,
                         rebuttal_prompt,
                         EXPLORER_SCHEMA,
-                        f"Cycle {cycle_id_val} Prover Rebuttal ({hot_prover_key})",
+                        f"Cycle {cycle_id_val} Prover Repair ({hot_prover_key})",
                         f"Finish updating `{draft_rel_path}`, call `finish` matching `EXPLORER_SCHEMA`, and reply `Done.`",
-                        stage_timeout_sec=STAGE_TIMEOUT_REBUTTAL_SEC,
+                        stage_timeout_sec=reb_timeout_sec,
                     )
                     reb_ok = True
+                    if prover_meta is not None:
+                        prover_meta["used_hypotheses_audit"] = reb_res.get("used_hypotheses_audit") or prover_meta.get("used_hypotheses_audit", "")
+                        prover_meta["verifier_scope"] = reb_res.get("verifier_scope") or prover_meta.get("verifier_scope", "")
                     reb_summary = (
-                        f"Prover rebuttal summary: {reb_res.get('summary', '')}\n"
+                        f"Prover repair summary: {reb_res.get('summary', '')}\n"
                         f"Updated used-hypotheses audit: {reb_res.get('used_hypotheses_audit', '')}\n"
                         f"Delicate step: {reb_res.get('delicate_step_to_check', '')}"
                     )
                     merge_pdfs(reb_res.get("requested_pdfs", []))
                 except Exception as reb_exc:
-                    log(f"Hot-cache rebuttal warning ({cycle_id_val}, keeping initial verdict): {reb_exc}")
+                    wlog(f"Hot-cache repair warning ({cycle_id_val}, keeping initial verdict): {reb_exc}")
                 finally:
                     free_all_handles(hot_prover_handles)
 
                 if reb_ok and Path(draft_rel_path).is_file():
-                    phase(f"Cycle {cycle_id_val}: Cold Referee Post-Rebuttal Verification ({track_label})")
+                    phase(f"Cycle {cycle_id_val}: Cold Referee Post-Repair Re-Verify ({track_label})")
+                    tb_ok_r, tb_msg_r = run_testbed_regression_gate(timeout_sec=15)
+                    tb_note_r = f"PASS ({tb_msg_r})" if tb_ok_r else f"FAIL ({tb_msg_r})"
                     bundle_reb, state_over_reb = build_charter_and_state_bundle(44000)
                     recheck_ctx = (
-                        f"Initial Referee `{ref_res['rigor_verdict']}` objection: {ref_res['gaps_or_counterexamples']}\n"
+                        f"Initial Referee `{rig_now}` objection: {ref_res['gaps_or_counterexamples']}\n"
                         f"{reb_summary}"
                     )
+                    orig_b2, orig_sha2 = _snapshot_draft(Path(draft_rel_path))
                     recheck_prompt = build_cold_referee_prompt(
                         str(cycle_id_val),
                         draft_rel_path,
@@ -4185,6 +6286,7 @@ ONE-TURN SURGICAL REPAIR OR DOMAIN RESTRICTION (`<= 15` MINUTES — ZERO HAND-WA
                         active_direction,
                         state_over_reb,
                         [],
+                        [],
                         explorer_carbon_note,
                         prover_audit_notes,
                         pi_search_notes,
@@ -4192,33 +6294,44 @@ ONE-TURN SURGICAL REPAIR OR DOMAIN RESTRICTION (`<= 15` MINUTES — ZERO HAND-WA
                         read_results_tail(8),
                         is_unify_pass=is_unify_pass,
                         rebuttal_context=recheck_ctx,
+                        testbed_status_note=tb_note_r,
                     )
                     try:
                         ref_res = await run_agent_with_retry(
                             recheck_prompt,
                             REFEREE_SCHEMA,
                             role=f"Cold Referee Re-Verify ({track_label}/{cycle_id_val})",
-                            stage_timeout_sec=25 * 60.0,
+                            stage_timeout_sec=22 * 60.0,
                         )
+                        if _restore_draft_if_modified(Path(draft_rel_path), orig_b2, orig_sha2):
+                            wlog(f"Read-only Referee guard: restored '{draft_rel_path}' on post-repair audit!")
+                        if not tb_ok_r and (is_unify_pass or len(genuine_ret_pre) >= 1):
+                            ref_res["rigor_verdict"] = "GAP"
                         merge_pdfs(ref_res.get("requested_pdfs", []))
                     except Exception as rev_exc:
-                        log(f"Post-rebuttal Referee re-verify failed ({cycle_id_val}, keeping initial verdict): {rev_exc}")
-            elif hot_prover_handles is not None:
-                free_all_handles(hot_prover_handles)
+                        wlog(f"Post-repair Referee re-verify failed ({cycle_id_val}, keeping initial verdict): {rev_exc}")
+            else:
+                if hot_prover_handles is not None:
+                    free_all_handles(hot_prover_handles)
+                if not is_carbon_pass and rig_now == "MINOR_ERRATA" and rem_for_rebuttal < 10.0:
+                    # Near session deadline: keep proof cleanly with explicit errata notice (`W4-11`)
+                    ref_res["_verified_with_errata_note"] = True
+                    wlog(f"Cycle {cycle_id_val} hit MINOR_ERRATA with <10m left; promoting as VERIFIED_WITH_ERRATA_NOTE")
 
-            # Branch 2: Carbon High `swarm` `GAP` Deferral (`0` extra Carbon budget; worker still asleep on board!)
+            # Branch 2: Carbon High `swarm` `MINOR_ERRATA` (`>= 15m`) / `GAP` (`>= 25m`) Deferral (`0` extra Carbon budget!)
             rem_carbon_reb = (session_deadline_epoch - time.time()) / 60.0
+            c_min_rem = 15.0 if ref_res["rigor_verdict"] == "MINOR_ERRATA" else 25.0
             if (
                 is_carbon_pass
                 and defer_commit_on_first_carbon_gap
-                and ref_res["rigor_verdict"] == "GAP"
+                and ref_res["rigor_verdict"] in ("MINOR_ERRATA", "GAP")
                 and ref_res["clarity_verdict"] != "SLOP_DISCARD"
                 and Path(draft_rel_path).is_file()
-                and rem_carbon_reb >= 30.0
+                and rem_carbon_reb >= c_min_rem
             ):
-                log(
-                    f"Carbon draft '{draft_rel_path}' ({cycle_id_val}) hit GAP on first audit; "
-                    f"deferring promotion for 1 targeted Carbon swarm rebuttal (rem={rem_carbon_reb:.1f}m)"
+                wlog(
+                    f"Carbon draft '{draft_rel_path}' ({cycle_id_val}) hit {ref_res['rigor_verdict']} on first audit; "
+                    f"deferring promotion for 1 targeted Carbon swarm repair (rem={rem_carbon_reb:.1f}m)"
                 )
                 cleanup_tmp_checks(
                     include_orphaned_drafts=False,
@@ -4230,15 +6343,37 @@ ONE-TURN SURGICAL REPAIR OR DOMAIN RESTRICTION (`<= 15` MINUTES — ZERO HAND-WA
                 last_commit_sha = get_git_head()
                 ref_res["_carbon_rebuttal_deferred"] = True
                 return ref_res
+            if is_carbon_pass and ref_res["rigor_verdict"] == "MINOR_ERRATA" and rem_carbon_reb < 15.0:
+                ref_res["_verified_with_errata_note"] = True
 
             consecutive_errors = 0
-            cycles_since_meta += 1
+            cur_cycles_since_meta += 1
 
+            # Validate genuine pre-cycle retirements before clamping (`W4-1`, `U25.2`)
+            genuine_retired, non_retired_obstructions = validate_retired_formulations(
+                ref_res.get("retired_formulations"), pre_cycle_state_ids
+            )
+            if non_retired_obstructions:
+                wlog(
+                    f"Filtered {len(non_retired_obstructions)} non-pre-existing item(s) out of `retired_formulations` "
+                    f"(belong in §4 Obstructions): {non_retired_obstructions[:2]}"
+                )
+            ref_res["retired_formulations"] = genuine_retired
+
+            # Measure final structure metrics & apply deterministic clamps
+            draft_metrics = (
+                analyze_note_structure(
+                    Path(draft_rel_path).read_text(encoding="utf-8", errors="replace"),
+                    is_unify=is_unify_pass,
+                )
+                if Path(draft_rel_path).is_file()
+                else None
+            )
             clamps, clause_debt = apply_verdict_clamp(
-                ref_res, primary_foundation, is_unify_pass=is_unify_pass
+                ref_res, primary_foundation, is_unify_pass=is_unify_pass, note_metrics=draft_metrics
             )
             if clamps:
-                log(f"Referee verdict clamp ({cycle_id_val}): " + "; ".join(clamps))
+                wlog(f"Referee verdict clamp ({cycle_id_val}): " + "; ".join(clamps))
 
             dp = Path(draft_rel_path)
             kept_note = ""
@@ -4264,13 +6399,55 @@ ONE-TURN SURGICAL REPAIR OR DOMAIN RESTRICTION (`<= 15` MINUTES — ZERO HAND-WA
                     kept_note = str(final_path).replace("\\", "/")
                     promoted_cnt = promote_cited_tmp_checks(kept_note, cycle_id_val)
                     if promoted_cnt:
-                        log(f"Auto-promoted {promoted_cnt} cited _tmp_*.py check script(s) to verify_*.py")
-                    ensure_referee_verdict_footer(kept_note, ref_res, primary_foundation)
+                        wlog(f"Auto-promoted {promoted_cnt} cited _tmp_*.py check script(s) to verify_*.py")
+                    ensure_referee_verdict_footer(
+                        kept_note, ref_res, primary_foundation, prover_meta=prover_meta
+                    )
+                    # Post-footer byte overrun safety check (`W4-2`)
+                    post_m = analyze_note_structure(
+                        Path(kept_note).read_text(encoding="utf-8", errors="replace"),
+                        is_unify=is_unify_pass,
+                    )
+                    if post_m["full_bytes"] > post_m["effective_max_bytes"] and ref_res["clarity_verdict"] == "CRISP":
+                        ref_res["clarity_verdict"] = "NEEDS_RECAST"
+                        clause_debt = True
+                        wlog(
+                            f"Post-footer overrun ({post_m['full_bytes']} B > {post_m['effective_max_bytes']} B): "
+                            "clamped CRISP -> NEEDS_RECAST and refreshed footer"
+                        )
+                        ensure_referee_verdict_footer(
+                            kept_note, ref_res, primary_foundation, prover_meta=prover_meta
+                        )
 
-            # Clean any leftover `_draft_*` or `_tmp_*` files
-            cleaned_tmp = cleanup_tmp_checks(include_orphaned_drafts=True)
+            # Sync `IDEA_BACKLOG.md` closures, `AUDIT_LEDGER.tsv` & Charter refutation amendments (`W4-11`, `U24`, `U21.2`)
+            closed_items_all = list(ref_res.get("closed_backlog_items") or []) + list(
+                (prover_meta or {}).get("closed_backlog_items") or []
+            )
+            flipped_bl = apply_backlog_closures(closed_items_all, str(cycle_id_val))
+            if flipped_bl:
+                wlog(f"Auto-closed {flipped_bl} item(s) in `{backlog_path}`")
+            ledger_upds = list(ref_res.get("audit_ledger_updates") or [])
+            for lu in ledger_upds:
+                if kept_note and not lu.get("note_path"):
+                    lu["note_path"] = kept_note
+            if ledger_upds:
+                init_or_update_audit_ledger(updates=ledger_upds)
+            charter_ref_txt = str(ref_res.get("reconcile_charter_hypothesis_refutation") or "").strip()
+            if (
+                charter_ref_txt
+                and kept_note
+                and ref_res["rigor_verdict"] in ("VERIFIED", "MINOR_ERRATA")
+            ):
+                if reconcile_charter_hypothesis_refutation(str(cycle_id_val), charter_ref_txt, kept_note):
+                    cur_charter_refutation_alert = (
+                        f"⚠️ CHARTER HYPOTHESIS REFUTED BY PASS {cycle_id_val}: {charter_ref_txt[:180]}"
+                    )
+                    wlog(cur_charter_refutation_alert)
+
+            # Clean leftover `_draft_*`, unpromoted `_tmp_*`, and `__pycache__/_tmp_*.pyc` (`W4-5.4`, `W4-18`)
+            cleaned_tmp = cleanup_tmp_checks(include_orphaned_drafts=True, clean_pycache_tmp=True)
             if cleaned_tmp:
-                log(f"Cleaned {cleaned_tmp} temporary _tmp_/_draft_ file(s)")
+                wlog(f"Cleaned {cleaned_tmp} temporary _tmp_/_draft_/__pycache__ file(s)")
 
             last_completed_at_hm = datetime.now().strftime("%H:%M")
             stamp_full_hm = f"{datetime.now().strftime('%Y-%m-%d')} {last_completed_at_hm}"
@@ -4278,7 +6455,7 @@ ONE-TURN SURGICAL REPAIR OR DOMAIN RESTRICTION (`<= 15` MINUTES — ZERO HAND-WA
                 stamp_full_hm,
                 cycle_id_val,
                 node_title_val,
-                ref_res["rigor_verdict"],
+                "VERIFIED_WITH_ERRATA_NOTE" if ref_res.get("_verified_with_errata_note") else ref_res["rigor_verdict"],
                 ref_res["clarity_verdict"],
                 ref_res["novelty_verdict"],
                 ref_res["framework_role"],
@@ -4290,38 +6467,47 @@ ONE-TURN SURGICAL REPAIR OR DOMAIN RESTRICTION (`<= 15` MINUTES — ZERO HAND-WA
             if isinstance(cycle_id_val, int):
                 c_prefix = commit_prefix.format(cycle=cycle_id_val)
             else:
-                c_prefix = (
-                    f"research({track}/{cycle_id_val})"
-                    if track
-                    else f"research({cycle_id_val})"
-                )
+                c_prefix = f"research({track}/{cycle_id_val})" if track else f"research({cycle_id_val})"
             cycle_commit_msg = (
                 f"{c_prefix}: {short_node} "
                 f"[{ref_res['rigor_verdict']}/{ref_res['clarity_verdict']}/{ref_res['novelty_verdict']}/{ref_res['framework_role']}]"
             )
             git_ok, git_detail = git_commit_track_files(cycle_commit_msg)
             if not git_ok:
-                log(f"Git commit warning ({cycle_id_val}): {git_detail}")
+                wlog(f"Git commit warning ({cycle_id_val}): {git_detail}")
             last_commit_sha = get_git_head()
-            verified_passes_this_session += 1
-            if not is_carbon_pass:
-                regular_cycles_this_session += 1
 
-            retired_clean = clean_retired_formulations_list(
-                ref_res.get("retired_formulations")
+            # `W4-19b`: increment `verified_passes` ONLY on kept `VERIFIED` / `MINOR_ERRATA` notes (never `SLOP_DISCARD`!)
+            cur_attempted_passes += 1
+            if kept_note and ref_res["rigor_verdict"] in ("VERIFIED", "MINOR_ERRATA"):
+                cur_verified_passes += 1
+            if not is_carbon_pass:
+                cur_regular_cycles += 1
+
+            # `W4-1` / `U4.1`: Reset `notes_since_last_unify` ONLY on verified `CRISP` dedicated unify passes!
+            cur_notes_since_unify, cur_working_spine_consolidated = update_unify_state_after_pass(
+                cur_notes_since_unify,
+                cur_working_spine_consolidated,
+                is_unify_pass=is_unify_pass,
+                rigor_verdict=ref_res["rigor_verdict"],
+                clarity_verdict=ref_res["clarity_verdict"],
+                kept_note=kept_note,
             )
-            if kept_note:
-                if is_unify_pass:
-                    opening_spine_locked = True
-                if (
-                    (is_unify_pass or len(retired_clean) >= 2)
-                    and ref_res["rigor_verdict"] == "VERIFIED"
-                    and ref_res["clarity_verdict"] == "CRISP"
-                ):
-                    notes_since_last_unify = 0
-                    opening_spine_locked = True
-                else:
-                    notes_since_last_unify += 1
+
+            # Update rolling dynamic pass duration & cycle margin (`W4-3`)
+            if pass_start_epoch is not None:
+                elapsed_min = max(1.0, (time.time() - pass_start_epoch) / 60.0)
+                cur_pass_durations.append(round(elapsed_min, 1))
+                if len(cur_pass_durations) > 8:
+                    cur_pass_durations = cur_pass_durations[-8:]
+                unaudited_now = max(
+                    0,
+                    cur_verified_passes - max(0, cur_last_prior_art_cycle - session_start_cycle_offset),
+                )
+                cur_wrapup_reserve = 11.0 if unaudited_now >= 2 else 5.0
+                cur_min_cycle_margin = compute_dynamic_margin(
+                    cur_pass_durations, cur_active_strategy, total_session_minutes, unaudited_now
+                )
 
             amb_kind = str(ref_res.get("ambient_change_kind") or "CHARTER_NATIVE").strip()
             new_focal = str(ref_res.get("next_cycle_focal_tension") or "").strip()
@@ -4330,7 +6516,7 @@ ONE-TURN SURGICAL REPAIR OR DOMAIN RESTRICTION (`<= 15` MINUTES — ZERO HAND-WA
                     next_cycle_focal_tension = new_focal[:420]
                     last_macro_direction = active_direction
                 else:
-                    log(
+                    wlog(
                         f"Blocked HORIZONTAL_EXTENSION next_cycle_focal_tension on {cycle_id_val}; "
                         "snapping focal target back to open Charter frontier"
                     )
@@ -4344,18 +6530,14 @@ ONE-TURN SURGICAL REPAIR OR DOMAIN RESTRICTION (`<= 15` MINUTES — ZERO HAND-WA
                 "cycle": cycle_id_val,
                 "completed_at": last_completed_at_hm,
                 "strategy": strategy_label,
-                "next_active_strategy": active_strategy,
+                "next_active_strategy": cur_active_strategy,
                 "mode": mode_label,
                 "node": node_title_val,
                 "winning_angle": ref_res["winning_angle"],
                 "ambient_change_kind": amb_kind,
-                "top_level_theorem_count": max(
-                    1, int(ref_res.get("top_level_theorem_count") or 1)
-                ),
-                "uses_extra_set_axioms": bool(
-                    ref_res.get("uses_extra_set_axioms_beyond_charter", False)
-                ),
-                "retired_count": len(retired_clean),
+                "top_level_theorem_count": max(1, int(ref_res.get("top_level_theorem_count") or 1)),
+                "uses_extra_set_axioms": bool(ref_res.get("uses_extra_set_axioms_beyond_charter", False)),
+                "retired_count": len(genuine_retired),
                 "note_path": kept_note,
                 "rigor_verdict": ref_res["rigor_verdict"],
                 "clarity_verdict": ref_res["clarity_verdict"],
@@ -4363,6 +6545,7 @@ ONE-TURN SURGICAL REPAIR OR DOMAIN RESTRICTION (`<= 15` MINUTES — ZERO HAND-WA
                 "framework_role": ref_res["framework_role"],
                 "unbundled_clause_count": int(ref_res.get("unbundled_clause_count") or 0),
                 "clause_debt": clause_debt,
+                "scope_boundary_caveat": str(ref_res.get("scope_boundary_caveat") or "")[:200],
                 "what_survives": ref_res["what_survives_removing_wrapper"][:240],
                 "sore_thumbs": ref_res["sore_thumbs_and_hypotheses"][:200],
                 "gaps_or_counterexamples": ref_res["gaps_or_counterexamples"][:220],
@@ -4372,39 +6555,239 @@ ONE-TURN SURGICAL REPAIR OR DOMAIN RESTRICTION (`<= 15` MINUTES — ZERO HAND-WA
                 "takeaway": _clean_tsv_cell(ref_res["takeaway"], 260),
             }
             cycle_history.append(last_cycle_record)
-            log(
+            wlog(
                 f"Referee ({cycle_id_val}): {ref_res['rigor_verdict']}/{ref_res['clarity_verdict']} "
                 f"| novelty={ref_res['novelty_verdict']} | role={ref_res['framework_role']} "
-                f"| sha={last_commit_sha}"
+                f"| notes_since_unify={cur_notes_since_unify} | margin={cur_min_cycle_margin:.1f}m | sha={last_commit_sha}"
             )
             return ref_res
+
+        async def run_senior_campaign_referee(
+            at_cycle_label: Union[int, str], standalone: bool = False
+        ) -> Optional[Dict[str, Any]]:
+            """Cold, Non-Managerial Senior Campaign Referee (`U11`, `U18`, `U34`, `W4-7`, `/mp-critique`)."""
+            nonlocal cur_working_spine_consolidated, cur_last_campaign_ref_cycle
+            nonlocal active_direction, last_macro_direction, next_cycle_focal_tension
+            nonlocal stop_reason, last_meta_update, last_commit_sha
+            nonlocal cur_carbon_seq, pending_carbon_escalation, cur_charter_refutation_alert
+
+            rem_cr_min = (session_deadline_epoch - time.time()) / 60.0
+            if not standalone and rem_cr_min < max(cur_wrapup_reserve + 14.0, 22.0):
+                return None
+
+            kept_for_cr = discover_recent_kept_notes(4)
+            if not kept_for_cr and not standalone:
+                return None
+
+            phase(f"Cold Senior Campaign Referee ({at_cycle_label}, {track_label})")
+            wlog(f"Running Cold Senior Campaign Referee (standalone={standalone}, at={at_cycle_label})")
+            cr_bundle, _ = build_charter_and_state_bundle(42000)
+            notes_fmt = format_recent_notes_for_proof_reading(kept_for_cr)
+            unvetted_tex = detect_unvetted_tex_in_charter()
+            tex_targets = ", ".join(f"`{t}`" for t in unvetted_tex) if unvetted_tex else "(check Charter §3 File Map)"
+
+            cr_prompt = f"""You are a **Cold, Strictly Non-Managerial Senior Mathematical Campaign Referee** auditing track `{track_label}` (`Primary foundation: {primary_foundation}`, at pass `{at_cycle_label}`).
+You have ZERO authorship loyalty and ZERO project-management or budget-spending obligation! Your job is to judge whether this campaign is producing genuine, manuscript-aligned mathematical advances—or drifting into combinatorial slop, broken manuscript invariants, sunk-machinery sycophancy, or cross-note scope collisions.
+
+{TWO_SIDED_SEARCH_WEB_RULE}
+
+COLD INPUTS (CHARTER §§1-4 & §6 + `RESEARCH_STATE.md`)
+{cr_bundle}
+
+RECENT KEPT NOTES & TESTBED
+{notes_fmt}
+- Reusable testbed: {build_testbed_hint()}
+- Target `.tex` manuscripts to cross-check directly: {tex_targets}
+
+MANDATORY 4-PART HOSTILE REFEREE PROTOCOL (`<= 12` MIN — READ-ONLY ON `.tex` & KEPT NOTES!)
+1. **Direct `.tex` Manuscript Cross-Check (`U11.2`):** Read the actual `.tex` sections/outlines (`references/notes/*_local_outline.md` + targeted `.tex` slices) that the Active Working Spine claims to replace, generalize, or repair. Does the current working spine silently break any downstream section or theorem of the target manuscript?
+2. **Mandatory Hostile `< 10s` Python Probe (`U11.2`):** Write and execute AT LEAST ONE stdlib Python probe (`{checks_dir}/_tmp_campaign_ref.py`, importing `testbed.py` if present) trying either to BREAK cross-section compatibility of the Active Working Spine, test an unprobed finite `Open sharpness:` hedge, or test a cross-note reduction-vs-obstruction collision!
+3. **`U34` Axiom-Independence & Pairwise Composition Matrix:** Inspect the Active Working Spine `(C_1, ..., C_k)` against `RESEARCH_STATE.md` §2:
+   - Does any combination of verified §2 theorems imply an active spine clause `C_i` from `C_{{-i}}` (allowing immediate demotion of `C_i` from an axiom into a Derived / Representation Theorem)?
+   - Compose any canonical reduction `X -> X_red` against every active §2 collapse/impossibility theorem on `X_red` to expose frozen quantifiers!
+4. **Anti-Sycophancy Sunk-Machinery Audit (`U18`) & Provisional Fragile Seams (`W4-7`):**
+   - Do NOT defend Charter-named machinery (`Charter §1-§2`) out of sunk-cost loyalty! Classify EVERY active and Charter-named layer honestly into the 4 buckets: `[QUANTITATIVELY LOAD-BEARING]`, `[STRUCTURALLY / CONCEPTUALLY LOAD-BEARING]`, `[STANDALONE REPRESENTATION THEOREM ONLY]`, or `[CANDIDATE FOR RETIREMENT — AWAITING HUMAN CONFIRMATION]`.
+   - Separate `[PROVED FROM CURRENT AXIOMS]`, `[STILL STIPULATED — NEEDS NECESSITY DERIVATION]`, and `[COORDINATE-DEPENDENT — NEEDS CANONICAL CONSTRUCTION]` cleanly, and list the `2-3` most fragile seams + infinitary/cited steps NOT covered by Python checks!
+5. Do NOT edit `.tex` files, kept notes, or `RESULTS.tsv`, and do NOT run `git`. Python writes `{referee_audit_path}` from your structured output and enforces your binding vetoes (`SPINE_REGRESSION_DETECTED` reopens the spine & preempts the next pass; `COMBINATORIAL_DRIFT` freezes the drift basin in §4; `stop_early` ends the run cleanly).
+6. {WORKSPACE_TOOL_PATH_RULE} After `finish`, reply `Done.`
+"""
+            try:
+                cr_res = await run_agent_with_retry(
+                    cr_prompt,
+                    CAMPAIGN_REFEREE_SCHEMA,
+                    role=f"Senior Campaign Referee ({track_label})",
+                    stage_timeout_sec=STAGE_TIMEOUT_CAMPAIGN_REF_SEC,
+                )
+            except Exception as exc:
+                wlog(f"Senior Campaign Referee failed (continuing): {exc}")
+                cleanup_tmp_checks(include_orphaned_drafts=False, clean_pycache_tmp=True)
+                return None
+
+            cleanup_tmp_checks(include_orphaned_drafts=False, clean_pycache_tmp=True)
+            cur_last_campaign_ref_cycle = last_completed_cycle
+
+            # Write `{notes_dir}/REFEREE_AUDIT.md` deterministically (`U11.4`, `U18`, `W4-7`)
+            audit_md = (
+                f"# Independent Senior Campaign Referee Audit (`{track_label}` — {today} {datetime.now().strftime('%H:%M')})\n\n"
+                f"- **Campaign Verdict:** `{cr_res['campaign_verdict']}` | **At Pass:** `{at_cycle_label}`\n"
+                + (
+                    f"- **Manuscript Section Broken:** {cr_res['manuscript_section_broken']}\n"
+                    if str(cr_res.get("manuscript_section_broken") or "").strip()
+                    else ""
+                )
+                + (
+                    f"- **Invalidated / Reopened Notes:** {', '.join(cr_res['invalidated_notes'])}\n"
+                    if cr_res.get("invalidated_notes")
+                    else ""
+                )
+                + "\n## Independent Referee Critique\n\n"
+                + f"{cr_res['independent_referee_critique'].strip()}\n\n"
+                + "## Axiom-Independence & Pairwise Composition Check\n\n"
+                + f"{cr_res['axiom_independence_and_demotions'].strip()}\n\n"
+                + "## Layer-by-Layer Machinery Necessity Verdict\n\n"
+                + f"{cr_res['machinery_necessity_verdict'].strip()}\n\n"
+                + "## Fragile Seams, Hidden Assumptions & Human Verification Checklist\n\n"
+                + f"{cr_res['fragile_seams_and_human_checklist'].strip()}\n"
+            )
+            rap = Path(referee_audit_path)
+            rap.parent.mkdir(parents=True, exist_ok=True)
+            with rap.open("w", encoding="utf-8", newline="\n") as f:
+                f.write(audit_md)
+
+            verdict_c = cr_res["campaign_verdict"]
+            # Binding Veto 1: `SPINE_REGRESSION_DETECTED` reopens working spine & preempts next pass (`U11.3`)
+            if verdict_c == "SPINE_REGRESSION_DETECTED":
+                cur_working_spine_consolidated = False
+                sp = Path(state_path)
+                if sp.is_file():
+                    try:
+                        st_txt = sp.read_text(encoding="utf-8", errors="replace")
+                        reopen_banner = (
+                            f"\n> **[REOPENED BY CAMPAIGN REFEREE at {at_cycle_label}]**: "
+                            f"{cr_res.get('manuscript_section_broken') or cr_res['independent_referee_critique'][:180]}\n"
+                        )
+                        if "[REOPENED BY CAMPAIGN REFEREE" not in st_txt:
+                            st_upd = re.sub(
+                                r"(^###\s+(?:Active\s+Working\s+Spine|Canonical\s+Paper\s+Definition\s+Spine)[^\r\n]*\r?\n)",
+                                r"\1" + reopen_banner,
+                                st_txt,
+                                count=1,
+                                flags=re.IGNORECASE | re.MULTILINE,
+                            )
+                            with sp.open("w", encoding="utf-8", newline="\n") as f:
+                                f.write(st_upd)
+                    except Exception:
+                        pass
+                if str(cr_res.get("preempt_next_direction") or "").strip():
+                    pre_dir, _ = cap_text_words(cr_res["preempt_next_direction"], 95)
+                    active_direction = pre_dir
+                    last_macro_direction = pre_dir
+                    next_cycle_focal_tension = ""
+
+            # Binding Veto 2: `COMBINATORIAL_DRIFT` / `DECORATIVE_REPACKAGING` freezes basin in §4 (`U11.3`)
+            if verdict_c in ("COMBINATORIAL_DRIFT", "DECORATIVE_REPACKAGING"):
+                freeze_txt = str(cr_res.get("freeze_drift_basin") or "").strip()
+                sp = Path(state_path)
+                if freeze_txt and sp.is_file():
+                    try:
+                        st_txt = sp.read_text(encoding="utf-8", errors="replace")
+                        freeze_line = f"- **[FROZEN BASIN — Campaign Referee {at_cycle_label}]**: {freeze_txt[:220]}"
+                        if freeze_line not in st_txt:
+                            m_s4 = re.search(r"^##\s+4\.[^\r\n]*$", st_txt, flags=re.MULTILINE)
+                            if m_s4:
+                                st_upd = st_txt[: m_s4.end()] + "\n" + freeze_line + st_txt[m_s4.end() :]
+                            else:
+                                st_upd = st_txt.rstrip() + "\n\n## 4. Dead Ends & Frozen Basins\n" + freeze_line + "\n"
+                            with sp.open("w", encoding="utf-8", newline="\n") as f:
+                                f.write(st_upd)
+                    except Exception:
+                        pass
+                if str(cr_res.get("preempt_next_direction") or "").strip():
+                    pre_dir, _ = cap_text_words(cr_res["preempt_next_direction"], 95)
+                    active_direction = pre_dir
+                    last_macro_direction = pre_dir
+                    next_cycle_focal_tension = ""
+
+            # Charter refutation reconciliation (`U21.2`)
+            cr_charter_ref = str(cr_res.get("reconcile_charter_hypothesis_refutation") or "").strip()
+            if cr_charter_ref:
+                if reconcile_charter_hypothesis_refutation(f"CampaignReferee-{at_cycle_label}", cr_charter_ref, referee_audit_path):
+                    cur_charter_refutation_alert = (
+                        f"⚠️ CHARTER HYPOTHESIS REFUTED (Campaign Referee {at_cycle_label}): {cr_charter_ref[:180]}"
+                    )
+
+            cr_git_ok, cr_git_detail = git_commit_track_files(
+                f"research({track_label}): senior campaign referee audit ({at_cycle_label}) [{verdict_c}]"
+            )
+            if not cr_git_ok:
+                wlog(f"Campaign Referee git commit warning: {cr_git_detail}")
+            last_commit_sha = get_git_head()
+            last_meta_update = f"Campaign Referee [{verdict_c}]: {cr_res['independent_referee_critique'][:160]}"
+            wlog(f"Senior Campaign Referee complete: verdict={verdict_c} | stop_early={cr_res['stop_early']}")
+
+            if not standalone and cr_res.get("stop_early"):
+                stop_reason = f"campaign_referee_stop_early ({verdict_c})"
+            elif (
+                not standalone
+                and cr_res.get("request_carbon_kind") in ("proof_crux", "concept_unify")
+                and cur_carbon_budget > 0
+                and str(cr_res.get("carbon_brief") or "").strip()
+                and rem_cr_min >= max(cur_wrapup_reserve + 18.0, 28.0)
+            ):
+                cur_carbon_seq += 1
+                c_id = f"carbon-{cur_carbon_seq}"
+                c_draft = f"{notes_dir}/_draft_{c_id}.md"
+                c_kind = cr_res["request_carbon_kind"]
+                c_node = f"Campaign Referee {c_kind} ({at_cycle_label})"
+                pending_carbon_escalation = {
+                    "source": f"campaign_referee_{at_cycle_label}",
+                    "escalation_kind": c_kind,
+                    "carbon_id": c_id,
+                    "carbon_draft_path": c_draft,
+                    "node_name": c_node,
+                    "crux_brief": (
+                        build_unify_brief(kept_for_cr, focus_hint=cr_res["carbon_brief"])
+                        if c_kind == "concept_unify"
+                        else wrap_proof_crux_brief(cr_res["carbon_brief"])
+                    ),
+                    "recent_note_paths": [p for p, _ in kept_for_cr],
+                    "note_path": referee_audit_path,
+                    "state_path": state_path,
+                    "results_path": results_path,
+                    "notes_dir": notes_dir,
+                    "track": track_label,
+                }
+                stop_reason = "pause_for_carbon"
+            return cr_res
 
         async def maybe_run_meta_strategist(
             at_cycle_label: Union[int, str],
             agent_claimed_done: bool = False,
         ) -> None:
-            """Charter-Anchored Meta-Strategist + Mid-Campaign Adversarial Prior-Art & Peeling Check (runs across Carbon boundaries too!)."""
-            global last_meta_epoch, cycles_since_meta, last_meta_update, last_commit_sha
-            global active_strategy, adaptive_burst_active, stop_reason
-            global active_mode, active_direction, last_macro_direction, next_cycle_focal_tension
-            global carbon_seq, pending_carbon_escalation
+            """Lightweight Charter-Anchored Meta-Strategist + Mid-Campaign Prior-Art Check (skipped when `force_inprocess_unify_next=True`, `W4-20`)."""
+            nonlocal cur_last_meta_epoch, cur_cycles_since_meta, last_meta_update, last_commit_sha
+            nonlocal cur_active_strategy, cur_adaptive_burst, stop_reason
+            nonlocal active_mode, active_direction, last_macro_direction, next_cycle_focal_tension
+            nonlocal cur_carbon_seq, pending_carbon_escalation
+
+            if cur_force_inprocess_unify_next:
+                wlog("Skipping Meta-Strategist because `force_inprocess_unify_next` is pending (`W4-20`).")
+                return
 
             rem_meta_min = (session_deadline_epoch - time.time()) / 60.0
-            since_meta_min = (time.time() - last_meta_epoch) / 60.0
+            since_meta_min = (time.time() - cur_last_meta_epoch) / 60.0
             drift_triggered = detect_post_meta_repackaging_drift()
             force_meta_unstick = drift_triggered or agent_claimed_done
-            due_by_cycles = cycles_since_meta >= meta_interval_cycles
-            due_by_time = (
-                since_meta_min >= meta_interval_minutes and cycles_since_meta >= 2
-            )
+            due_by_cycles = cur_cycles_since_meta >= meta_interval_cycles
+            due_by_time = since_meta_min >= meta_interval_minutes and cur_cycles_since_meta >= 2
             min_rem_for_meta = (
-                max(wrapup_reserve_min + 12.0, 25.0)
+                max(cur_wrapup_reserve + 12.0, 24.0)
                 if force_meta_unstick
-                else max(wrapup_reserve_min + 35.0, 50.0)
+                else max(cur_wrapup_reserve + 32.0, 45.0)
             )
             if not (
                 (due_by_cycles or due_by_time or force_meta_unstick)
-                and verified_passes_this_session < max_session_cycles
+                and cur_verified_passes < max_session_cycles
                 and rem_meta_min >= min_rem_for_meta
             ):
                 return
@@ -4416,12 +6799,12 @@ ONE-TURN SURGICAL REPAIR OR DOMAIN RESTRICTION (`<= 15` MINUTES — ZERO HAND-WA
                 else (
                     "COMPLETION-VERIFY / FRONTIER PIVOT"
                     if agent_claimed_done
-                    else "Scheduled Mid-Campaign Audit"
+                    else "Scheduled Mid-Campaign Routing"
                 )
             )
             phase(f"Meta-Strategist ({trigger_tag} after {at_cycle_label})")
-            log(
-                f"Running Meta-Strategist [{trigger_tag}] after {cycles_since_meta}c / "
+            wlog(
+                f"Running Meta-Strategist [{trigger_tag}] after {cur_cycles_since_meta}c / "
                 f"{since_meta_min:.1f}m (rem={rem_meta_min:.1f}m)"
             )
             meta_bundle, _ = build_charter_and_state_bundle(44000)
@@ -4444,31 +6827,32 @@ ONE-TURN SURGICAL REPAIR OR DOMAIN RESTRICTION (`<= 15` MINUTES — ZERO HAND-WA
                     "\n⚠️ UNSTICK & 0-CYCLE HORIZONTAL-DRIFT MANDATE:\n"
                     "Recent pass(es) triggered `HORIZONTAL_EXTENSION`, `DECORATIVE_PORT`, non-charter "
                     "`CONSTRUCTIVE_ONLY`, `TRIVIAL_REPACKAGING`, or `NEEDS_RECAST` bloat! Freeze any "
-                    f"off-Charter or exhausted basin under `## 4. Dead Ends, Obstructions & Saturated Translation Basins` in `{state_path}`, "
-                    "remove unrequested off-Charter rows from §2, and return strictly to **Charter §1 & §6** "
-                    "(or call `STOP_EARLY` if the Charter agenda is genuinely exhausted)!\n"
+                    f"off-Charter or exhausted basin under `## 4.` in `{state_path}`, remove off-Charter rows "
+                    "from §2, and return strictly to **Charter §1 & §6** (or call `STOP_EARLY`)!\n"
                 )
             elif agent_claimed_done:
                 unstick_mandate = (
                     f"\n⚠️ EARLY-COMPLETION AUDIT (`{rem_meta_min:.0f}m` remaining):\n"
-                    "Check whether core results are genuinely `LOAD_BEARING_CLASSICAL` / `UNIFYING_CONCEPT` "
-                    "(not `DECORATIVE_PORT`), and whether any Charter §1 or `IDEA_BACKLOG.md` item remains open. "
-                    "Call `STOP_EARLY` cleanly if finished!\n"
+                    "Check whether core results are genuinely `LOAD_BEARING_CLASSICAL` / `UNIFYING_CONCEPT`, "
+                    "and whether the 4-Pillar Foundational Maturation Arc / Charter §1 frontier is complete. "
+                    "Call `STOP_EARLY` cleanly if finished rather than padding remaining hours with horizontal slop!\n"
                 )
 
-            meta_prompt = f"""You are the **Meta-Strategist, Mid-Campaign Prior-Art Auditor & Editorial Unsticker** [{trigger_tag}] (track: `{track_label}`, primary foundation: `{primary_foundation}`).
+            meta_prompt = f"""You are the **Meta-Strategist & Mid-Campaign Agenda Router** [{trigger_tag}] (track: `{track_label}`, primary foundation: `{primary_foundation}`).
 {unstick_mandate}
+{TWO_SIDED_SEARCH_WEB_RULE}
+
 SESSION STATUS
-- Remaining time: {rem_meta_min:.1f}m | Carbon budget: {carbon_budget_remaining}
+- Remaining time: {rem_meta_min:.1f}m | Carbon budget: {cur_carbon_budget} | Passes since unify: {cur_notes_since_unify}/{MAX_PASSES_WITHOUT_UNIFY}
 - Original user direction: {direction} | Active direction: {active_direction}
-- Strategy: {strategy} (active={active_strategy}) | Active mode: {active_mode} | Completed pass: {at_cycle_label}
+- Strategy: {strategy} (active={cur_active_strategy}) | Active mode: {active_mode} | Completed pass: {at_cycle_label}
 
 {meta_bundle}
 
 RECENT KEPT NOTE PATHS
 {recent_notes_meta_fmt}
 
-IN-CYCLE SEARCH LEDGER (DO NOT REPEAT IDENTICAL QUERIES!) & LITERATURE DIGEST
+IN-CYCLE SEARCH LEDGER (DO NOT REPEAT!) & LITERATURE DIGEST
 {ledger_tail_fmt}
 {build_literature_digest()}
 
@@ -4482,16 +6866,16 @@ RECENT CYCLES
 {json.dumps(cycle_history[-6:], indent=2)}
 
 TASK
-1. **Mid-Campaign Adversarial Prior-Art (`2-4` `search_web` Queries) & Cross-Note Functorial Peeling Audit:**
-   - Desugar newly added `{state_path}` §2 rows into neighboring-field classical terms and run **`2-4` `search_web` queries** (skipping queries already in the ledger above, checking `Year+1 -> present` follow-ups!) to catch literature collisions or `Paper A + Paper B` stitchings mid-run (record queries/hits in `desugared_prior_art_and_peeling_checks`).
-   - **Cross-Note Sub-Object / Hull Erasure & Multi-Paper Split Check:** Test whether any recent construction erases restricted outcome/subobject data via meet/closure preservation, smuggles a pointless meet ($\\mathsf{{L}}R_1 \\wedge \\mathsf{{L}}R_2$), or branches into a separate companion paper outside Charter §1. Immediately demote unmasked `NONTRIVIAL_BRIDGE` rows in `{state_path}` §2 to `[SHARPENS Author Year]` or `[TRIVIAL_REPACKAGING / DECORATIVE_PORT]`, cache 1-line entries in `references/LITERATURE.md`, and freeze off-Charter `HORIZONTAL_EXTENSION` arcs in §4!
-2. **Enforce Subtractive `{state_path}` Hygiene (`<= ~1,800` words, `<= 8` active §2 rows — prefer `write_file(Overwrite=True)` when retiring rows; NO shell `wc`/`Measure-Object`!):**
-   - Maintain **`### Canonical Paper Definition Spine`** (`8-14` lines in §1 printing the single active foundational §2 paper definition); if `>= 2` `[CYCLE-AUXILIARY]` formalisms coexist for one target, schedule `updated_mode = "unify"` (or Carbon `concept_unify`) to prove the comparison functor and retire dominated formalisms to §5.
-3. **Macro-Steer, ZFC Impossibility Gear & Pre-Peeled Carbon Brief:**
-   - Choose `PRODUCTIVE`, `PIVOT_RECOMMENDED`, or `STOP_EARLY`. Pose `updated_direction` as **ONE** Charter-anchored question (or a 2-step `[LADDER 1/2]` obstruction test in `deepen` mode; if ZFC existence hit a cardinal lower bound, steer toward proving a **ZFC impossibility/collapse/forcing-independence obstruction** rather than weakening hypotheses!).
+1. **Mid-Campaign Bibliographic Prior-Art (`2-3` Natural-Language `search_web` Queries) & Cross-Note Peeling:**
+   - Follow the Two-Sided Bibliographic `search_web` Protocol above (ZERO Boolean `OR` bags, ZERO `Yes/No` math truth questions!).
+   - Demote unmasked rows in `{state_path}` §2 honestly, cache 1-line entries in `references/LITERATURE.md`, and move companion-paper spin-offs to `{companion_parking_path}`.
+2. **Enforce Anti-Gaming `{state_path}` Hygiene (`<= 14,000` B, `<= 1,800` w, `### Active Working Spine (Provisional) <= 220` w, `<= 5` auxiliary symbols total, `<= 8` §2 rows with `1` theorem / `<= 2` links per row; park reusable lemmas in `§2b`).**
+3. **Macro-Steer Along 4-Pillar Maturation Arc (`U26`), Strict Word Caps (`<= 95` w / `<= 160` w) & Anti-Burn Carbon Rule (`U4.4`):**
+   - Advance cleanly along: *(I) Semantic/Logical Grounding & Simpler-Candidate Failure -> (II) Non-Circular Necessity (`iff` Floor) & Universal vs. Obstruction Boundary -> (III) Classical-Baseline Reduction & Literature Bridge -> (IV) Duality & Compositional Stress-Test*.
+   - **`updated_direction` MUST be `<= 95` words and pose STRICTLY ONE atomic question!** Route secondary layers to `IDEA_BACKLOG.md` `[NEXT IN LADDER]`.
    - {adaptive_meta_rule}
-   - If setting `escalate_to_carbon: true` (`"concept_unify"` or `"proof_crux"`), **peel your own `carbon_prompt_brief` first**: verify 100% Charter-native/spatial inputs (zero smuggled pointless meets like $\\mathsf{{L}}R_1 \\wedge \\mathsf{{L}}R_2$ when spatial $R$ is asked, zero unrequested `CH`/`MA` axioms).
-   - Write `plain_english_summary` (`<= 70` words, strict rendered LaTeX `$...$`). Do NOT run `git`!
+   - **ANTI-BURN CARBON RULE (`U4.4`):** Unused `carbon_budget_remaining` is NOT a quota to burn! NEVER escalate off-Charter combinatorics just because Carbon budget remains. If setting `escalate_to_carbon: true`, cap `carbon_prompt_brief` at **`<= 160` words (`1` headline theorem, `<= 2` parts)** with 100% Charter-native/spatial inputs and zero unrequested `CH`/`MA` axioms!
+   - Write `plain_english_summary` (`<= 70` words, pure tag-free rendered LaTeX `$...$`). Do NOT run `git`!
 4. {WORKSPACE_TOOL_PATH_RULE} After `finish`, reply `Done.`
 """
             try:
@@ -4501,27 +6885,31 @@ TASK
                     role=f"Meta-Strategist ({track_label})",
                     stage_timeout_sec=STAGE_TIMEOUT_META_SEC,
                 )
-                last_meta_epoch = time.time()
-                cycles_since_meta = 0
+                cur_last_meta_epoch = time.time()
+                cur_cycles_since_meta = 0
                 merge_pdfs(meta_res.get("requested_pdfs", []))
                 append_to_search_ledger(
                     f"Meta-{at_cycle_label}",
                     meta_res.get("desugared_prior_art_and_peeling_checks") or [],
                 )
+                # Enforce upstream `U26.1` word caps deterministically!
+                capped_meta_dir, _ = cap_text_words(meta_res.get("updated_direction", ""), max_words=95)
+                capped_meta_cbrief, _ = cap_text_words(meta_res.get("carbon_prompt_brief", ""), max_words=160)
+                meta_res["updated_direction"] = capped_meta_dir
+                meta_res["carbon_prompt_brief"] = capped_meta_cbrief
+
                 last_meta_update = meta_res["plain_english_summary"].strip()
                 m_ok, m_git = git_commit_track_files(
                     f"research({track_label}): meta-strategist steer & mid-campaign audit ({at_cycle_label})"
                 )
                 if not m_ok:
-                    log(f"Meta-Strategist git commit warning: {m_git}")
+                    wlog(f"Meta-Strategist git commit warning: {m_git}")
                 last_commit_sha = get_git_head()
                 meta_history.append(
                     {
                         "at_cycle": at_cycle_label,
                         "trigger": trigger_tag,
-                        "prior_art_checks": len(
-                            meta_res.get("desugared_prior_art_and_peeling_checks") or []
-                        ),
+                        "prior_art_checks": len(meta_res.get("desugared_prior_art_and_peeling_checks") or []),
                         "health_assessment": meta_res["health_assessment"],
                         "updated_mode": meta_res["updated_mode"],
                         "updated_strategy": meta_res["updated_strategy"],
@@ -4534,51 +6922,46 @@ TASK
                     strategy == "adaptive"
                     and meta_res.get("updated_strategy") in ("standard", "tournament")
                 ):
-                    active_strategy = meta_res["updated_strategy"]
-                    adaptive_burst_active = (
-                        active_strategy == "tournament"
-                        and regular_cycles_this_session >= adaptive_tournament_cycles
+                    cur_active_strategy = meta_res["updated_strategy"]
+                    cur_adaptive_burst = (
+                        cur_active_strategy == "tournament"
+                        and cur_regular_cycles >= adaptive_tournament_cycles
                     )
-                log(
+                wlog(
                     f"Meta-Strategist: {meta_res['health_assessment']} "
-                    f"| next_mode={meta_res['updated_mode']} | next_strategy={active_strategy}"
+                    f"| next_mode={meta_res['updated_mode']} | next_strategy={cur_active_strategy}"
                 )
                 if meta_res["health_assessment"] == "STOP_EARLY":
-                    stop_reason = (
-                        f"meta_strategist_stop_early ({meta_res['substance_verdict'][:120]})"
-                    )
-                    log(f"Stopping session cleanly: {stop_reason}")
+                    stop_reason = f"meta_strategist_stop_early ({meta_res['substance_verdict'][:120]})"
+                    wlog(f"Stopping session cleanly: {stop_reason}")
                     return
                 active_mode = meta_res["updated_mode"]
-                active_direction = meta_res["updated_direction"]
+                active_direction = meta_res["updated_direction"] or active_direction
                 last_macro_direction = active_direction
                 next_cycle_focal_tension = ""
 
-                meta_node = (
-                    meta_res["carbon_node_name"].strip()
-                    or "Meta-Strategist Unification / Crux"
-                )
+                meta_node = meta_res["carbon_node_name"].strip() or "Meta-Strategist Unification / Crux"
                 meta_kind = meta_res.get("carbon_escalation_kind") or "concept_unify"
-                opening_lock_now = (
-                    (not opening_spine_locked)
+                opening_consolidate_now = (
+                    (not cur_working_spine_consolidated)
                     and detect_unsettled_foundations(active_direction)
-                    and (max_session_cycles - verified_passes_this_session) >= 2
+                    and (max_session_cycles - cur_verified_passes) >= 2
                 )
-                if opening_lock_now and meta_kind == "proof_crux" and len(kept_for_meta) >= 2:
+                if opening_consolidate_now and meta_kind == "proof_crux" and len(kept_for_meta) >= 2:
                     meta_kind = "concept_unify"
-                    meta_node = f"Foundational Spine Lock ({at_cycle_label})"
+                    meta_node = f"Working Spine Consolidation ({at_cycle_label})"
                 if (
-                    carbon_budget_remaining > 0
+                    cur_carbon_budget > 0
                     and meta_res["escalate_to_carbon"]
                     and meta_res["carbon_prompt_brief"].strip()
-                    and not (opening_lock_now and meta_kind == "proof_crux")
+                    and not (opening_consolidate_now and meta_kind == "proof_crux")
                     and (meta_kind != "concept_unify" or len(kept_for_meta) >= 2)
-                    and meta_node.lower() not in already_escalated_lower
+                    and meta_node.lower() not in cur_already_escalated_lower
                     and (session_deadline_epoch - time.time()) / 60.0
-                    >= max(wrapup_reserve_min + 18.0, 28.0)
+                    >= max(cur_wrapup_reserve + 18.0, 28.0)
                 ):
-                    carbon_seq += 1
-                    c_id = f"carbon-{carbon_seq}"
+                    cur_carbon_seq += 1
+                    c_id = f"carbon-{cur_carbon_seq}"
                     c_draft = f"{notes_dir}/_draft_{c_id}.md"
                     pending_carbon_escalation = {
                         "source": f"meta_strategist_{at_cycle_label}",
@@ -4602,38 +6985,98 @@ TASK
                         "track": track_label,
                     }
                     stop_reason = "pause_for_carbon"
-                    log(f"Meta-Strategist escalated '{meta_node}' [{meta_kind}] to Carbon High ({c_id})")
+                    wlog(f"Meta-Strategist escalated '{meta_node}' [{meta_kind}] to Carbon High ({c_id})")
             except Exception as exc:
-                log(f"Meta-Strategist failed (continuing run): {exc}")
-                last_meta_epoch = time.time()
-                cycles_since_meta = 0
+                wlog(f"Meta-Strategist failed (continuing run): {exc}")
+                cur_last_meta_epoch = time.time()
+                cur_cycles_since_meta = 0
+
+        # -------------------------------------------------------------------
+        # Standalone `/mp-critique` Mode (`standalone_critique=True`, `U11.4`)
+        # -------------------------------------------------------------------
+        if standalone_critique:
+            cr_out = await run_senior_campaign_referee(
+                at_cycle_label=f"critique-{last_completed_cycle}", standalone=True
+            )
+            cleanup_tmp_checks(include_orphaned_drafts=False, clean_pycache_tmp=True)
+            final_sha_cr = get_git_head()
+            out_payload = {
+                "status": "completed",
+                "mode": "standalone_critique",
+                "session_id": session_id,
+                "track": track_label,
+                "referee_audit_path": referee_audit_path,
+                "commit_sha": final_sha_cr,
+                "campaign_verdict": (cr_out or {}).get("campaign_verdict", "ERROR"),
+                "stop_early": bool((cr_out or {}).get("stop_early", False)),
+                "independent_referee_critique": str((cr_out or {}).get("independent_referee_critique", ""))[:600],
+            }
+            print(json.dumps(out_payload, indent=2))
+            return
 
         # -------------------------------------------------------------------
         # Pre-Loop Branch A: Verify Incoming Carbon High Draft (`carbon_draft_path`)!
-        # (Supports 1 conditional Carbon `swarm` GAP rebuttal before final promotion!)
+        # (`H16` Pre-Referee Carbon Split Gate + `W4-19c` Deferred Carbon Budget Commit + `U4.4` Post-Carbon Reset!)
         # -------------------------------------------------------------------
         just_finished_carbon_referee = False
+        c_kind_finished = ""
         if active_carbon_draft_path:
             c_path_obj = Path(active_carbon_draft_path)
             c_id_label = str(
-                active_carbon_draft_meta.get("carbon_id") or f"carbon-{max(1, carbon_seq)}"
+                active_carbon_draft_meta.get("carbon_id") or f"carbon-{max(1, cur_carbon_seq)}"
             )
             c_kind = str(
                 active_carbon_draft_meta.get("escalation_kind") or "proof_crux"
             )
+            c_kind_finished = c_kind
             raw_c_node = str(
                 active_carbon_draft_meta.get("node_name")
                 or f"Carbon High Pass ({c_kind})"
             )
             c_already_rebutted = bool(
                 active_carbon_draft_meta.get("carbon_rebuttal_done", False)
+                or eff_args.get("carbon_rebuttal_done", False)
             )
+            c_pass_start = time.time()
             if c_path_obj.is_file():
+                # `H16` Pre-Referee Carbon Structure & Split Gate (auto-wrap + 1-turn split if oversized / multi-theorem!)
+                c_raw_txt = c_path_obj.read_text(encoding="utf-8", errors="replace")
+                c_wrapped, c_wcnt = wrap_overlong_prose_lines(c_raw_txt, max_line_bytes=500)
+                if c_wcnt > 0 and c_wrapped != c_raw_txt:
+                    with c_path_obj.open("w", encoding="utf-8", newline="\n") as f:
+                        f.write(c_wrapped)
+                    c_raw_txt = c_wrapped
+                c_metrics = analyze_note_structure(c_raw_txt, is_unify=(c_kind == "concept_unify"))
+                if c_metrics["needs_split"]:
+                    wlog(
+                        f"Carbon draft '{active_carbon_draft_path}' exceeded structure gate "
+                        f"({c_metrics['body_bytes']} B / {c_metrics['body_words']}w / {c_metrics['structural_theorem_count']} thm); "
+                        "running 1-turn pre-Referee Carbon trim"
+                    )
+                    c_trim_prompt = (
+                        f"Carbon draft `{active_carbon_draft_path}` is `{c_metrics['body_bytes'] // 1024} KB` / "
+                        f"`{c_metrics['body_words']}` words (`structural_theorem_count={c_metrics['structural_theorem_count']}`), "
+                        f"exceeding the `{c_metrics['pre_referee_max_bytes'] // 1000}` KB / `2,200`-word single-theorem gate (`H16`). "
+                        f"In ONE clean edit (ZERO shell byte-counting commands!), move secondary theorems/parts into `deferred_leads`, "
+                        f"keep ONLY the single primary theorem/engine lemma with complete 1-step-per-line proof and Gemini-first "
+                        f"`[Ambient | Foundation | Frozen-Quantifiers]` headers (`<= {c_metrics['pre_referee_max_bytes'] // 1000}` KB body, "
+                        f"`<= 2,000` words, `top_level_theorem_count = 1`), call `finish`, and reply `Done.`"
+                    )
+                    try:
+                        await run_agent_with_retry(
+                            c_trim_prompt,
+                            EXPLORER_SCHEMA,
+                            role=f"Carbon Pre-Referee Trim ({c_id_label})",
+                            stage_timeout_sec=STAGE_TIMEOUT_TRIM_SEC,
+                        )
+                    except Exception as ctrim_exc:
+                        wlog(f"Carbon pre-Referee trim warning (continuing to Referee): {ctrim_exc}")
+
                 c_node = extract_markdown_h1_title(c_path_obj, raw_c_node)
                 phase(f"Cold Hostile Referee on Carbon High Draft ({c_id_label}, {track_label})")
-                log(
+                wlog(
                     f"Auditing incoming Carbon High draft '{active_carbon_draft_path}' "
-                    f"[{c_kind}, rebutted={c_already_rebutted}] via Cold Hostile Referee"
+                    f"[{c_kind}, rebutted={c_already_rebutted}] via Read-Only Cold Hostile Referee"
                 )
                 try:
                     c_ref_res = await run_step_b_referee_and_commit(
@@ -4651,10 +7094,11 @@ TASK
                             not c_already_rebutted and not synthesize_only
                         ),
                         rebuttal_context=(
-                            "Re-auditing Carbon High draft after 1 targeted swarm rebuttal; update/replace any pre-rebuttal [GAP] row for this node in RESEARCH_STATE.md §2."
+                            "Re-auditing Carbon High draft after 1 targeted swarm repair; update any pre-rebuttal row in place."
                             if c_already_rebutted
                             else ""
                         ),
+                        pass_start_epoch=c_pass_start,
                     )
                     if c_ref_res.get("_carbon_rebuttal_deferred"):
                         verify_scripts = sorted(
@@ -4684,15 +7128,22 @@ TASK
                     else:
                         carbon_worker_to_kill = c_id_label
                         just_finished_carbon_referee = True
+                        # `W4-19c`: Deduct Carbon budget & record escalated node ONLY AFTER audit completes!
+                        cur_carbon_budget = max(0, cur_carbon_budget - 1)
+                        orig_node_label = str(active_carbon_draft_meta.get("node_name") or raw_c_node).strip()
+                        if orig_node_label and orig_node_label.lower() not in cur_already_escalated_lower:
+                            cur_already_escalated.append(orig_node_label)
+                            cur_already_escalated_lower.add(orig_node_label.lower())
+                        cycles_executed_in_slice += 1
                 except Exception as exc:
                     carbon_worker_to_kill = c_id_label
-                    log(f"Referee failed on Carbon draft '{active_carbon_draft_path}': {exc}")
+                    wlog(f"Referee failed on Carbon draft '{active_carbon_draft_path}': {exc}")
                     stop_reason = f"carbon_referee_error ({exc})"
             else:
                 carbon_worker_to_kill = c_id_label
-                log(
+                wlog(
                     f"Warning: expected Carbon draft '{active_carbon_draft_path}' not found on disk; "
-                    "clearing carbon_draft_path and continuing"
+                    "clearing carbon_draft_path without burning Carbon budget (`W4-19c`)"
                 )
 
             if pending_carbon_rebuttal is None:
@@ -4700,57 +7151,95 @@ TASK
                 active_carbon_draft_meta = {}
 
             if just_finished_carbon_referee:
-                await maybe_run_meta_strategist(
-                    c_id_label,
-                    agent_claimed_done=bool(c_ref_res.get("should_stop_session")),
-                )
+                # `U4.4`: Reset frozen post-Carbon `active_direction` back to overarching macro direction after `proof_crux`!
+                if c_kind_finished == "proof_crux":
+                    active_direction = direction
+                    last_macro_direction = direction
+                    wlog("Post-Carbon `proof_crux` reset (`U4.4`): restored `active_direction` to overarching session direction")
+                # Trigger Cold Senior Campaign Referee automatically after every Carbon pass (`U11.1`)!
+                await run_senior_campaign_referee(c_id_label, standalone=False)
+                if not stop_reason:
+                    await maybe_run_meta_strategist(
+                        c_id_label,
+                        agent_claimed_done=bool(c_ref_res.get("should_stop_session")),
+                    )
                 if not stop_reason:
                     rem_after_c = (session_deadline_epoch - time.time()) / 60.0
-                    if verified_passes_this_session >= max_session_cycles:
+                    if cur_verified_passes >= max_session_cycles or cur_attempted_passes >= max_session_cycles + 2:
                         stop_reason = f"max_session_cycles_reached ({max_session_cycles} passes this session)"
-                    elif rem_after_c < min_cycle_margin_min:
-                        stop_reason = f"time_budget_reached ({rem_after_c:.1f}m left, reserving wrap-up)"
-                    elif stop_after_one_cycle:
+                    elif rem_after_c < cur_min_cycle_margin:
+                        stop_reason = f"time_budget_reached ({rem_after_c:.1f}m left < {cur_min_cycle_margin:.1f}m margin)"
+                    elif cycles_executed_in_slice >= cycles_per_slice:
                         stop_reason = "cycle_continue"
 
         # -------------------------------------------------------------------
-        # Main Research Loop (1 cycle per chunk when stop_after_one_cycle=True)
+        # Main Research Loop (`cycles_per_slice=1` default per Override on U32; opt-in `> 1`)
         # -------------------------------------------------------------------
         while not synthesize_only and not stop_reason:
             remaining_min = (session_deadline_epoch - time.time()) / 60.0
 
-            if verified_passes_this_session >= max_session_cycles:
-                stop_reason = (
-                    f"max_session_cycles_reached ({max_session_cycles} passes this session)"
-                )
-                log(f"Stopping loop: {stop_reason}")
+            if cur_verified_passes >= max_session_cycles or cur_attempted_passes >= max_session_cycles + 2:
+                stop_reason = f"max_session_cycles_reached ({cur_verified_passes}/{max_session_cycles} verified passes)"
+                wlog(f"Stopping loop: {stop_reason}")
                 break
 
-            if (
-                verified_passes_this_session > 0
-                and remaining_min < min_cycle_margin_min
-            ):
-                stop_reason = (
-                    f"time_budget_reached ({remaining_min:.1f}m left, reserving wrap-up)"
-                )
-                log(f"Stopping loop before next cycle: {stop_reason}")
+            if cur_attempted_passes > 0 and remaining_min < cur_min_cycle_margin:
+                stop_reason = f"time_budget_reached ({remaining_min:.1f}m left < {cur_min_cycle_margin:.1f}m rolling margin)"
+                wlog(f"Stopping loop before next cycle: {stop_reason}")
                 break
 
             recent_kept_4 = discover_recent_kept_notes(4)
+
+            # Planned Milestone Carbon Dispatch via `request_carbon_next` (`U30.1`)
+            if (
+                cur_req_carbon_next in ("proof_crux", "concept_unify")
+                and cur_carbon_budget > 0
+                and remaining_min >= max(cur_wrapup_reserve + 18.0, 28.0)
+            ):
+                cur_carbon_seq += 1
+                c_id = f"carbon-{cur_carbon_seq}"
+                c_draft = f"{notes_dir}/_draft_{c_id}.md"
+                planned_kind = cur_req_carbon_next
+                planned_brief_raw = cur_req_carbon_brief or active_direction
+                planned_node = f"Planned Milestone ({planned_kind}, C{last_completed_cycle + 1})"
+                cur_req_carbon_next = "none"
+                cur_req_carbon_brief = ""
+                pending_carbon_escalation = {
+                    "source": "planned_milestone_arg",
+                    "escalation_kind": planned_kind,
+                    "carbon_id": c_id,
+                    "carbon_draft_path": c_draft,
+                    "node_name": planned_node,
+                    "crux_brief": (
+                        build_unify_brief(recent_kept_4, focus_hint=planned_brief_raw)
+                        if planned_kind == "concept_unify"
+                        else wrap_proof_crux_brief(planned_brief_raw)
+                    ),
+                    "recent_note_paths": [p for p, _ in recent_kept_4],
+                    "note_path": recent_kept_4[-1][0] if recent_kept_4 else state_path,
+                    "state_path": state_path,
+                    "results_path": results_path,
+                    "notes_dir": notes_dir,
+                    "track": track_label,
+                }
+                stop_reason = "pause_for_carbon"
+                wlog(f"Scheduled planned milestone Carbon High [{planned_kind}] ({c_id} -> {c_draft})")
+                break
+
             # Immediate Carbon High Unifier trigger on `/mp-unify` when budget & prior notes exist!
             if (
                 active_mode == "unify"
-                and carbon_budget_remaining > 0
+                and cur_carbon_budget > 0
                 and len(recent_kept_4) >= 1
-                and remaining_min >= max(wrapup_reserve_min + 15.0, 25.0)
+                and remaining_min >= max(cur_wrapup_reserve + 15.0, 25.0)
             ):
                 latest_stem = re.sub(
                     r"^\d{4}-\d{2}-\d{2}_", "", Path(recent_kept_4[-1][0]).stem
                 )[:36]
                 unify_node = f"Subtractive Unification ({latest_stem})"
-                if unify_node.lower() not in already_escalated_lower:
-                    carbon_seq += 1
-                    c_id = f"carbon-{carbon_seq}"
+                if unify_node.lower() not in cur_already_escalated_lower:
+                    cur_carbon_seq += 1
+                    c_id = f"carbon-{cur_carbon_seq}"
                     c_draft = f"{notes_dir}/_draft_{c_id}.md"
                     unify_focus = (
                         active_direction
@@ -4776,42 +7265,57 @@ TASK
                         "track": track_label,
                     }
                     stop_reason = "pause_for_carbon"
-                    log(
-                        f"Escalating `/mp-unify` directly to Carbon High ({c_id} -> {c_draft})"
-                    )
+                    wlog(f"Escalating `/mp-unify` directly to Carbon High ({c_id} -> {c_draft})")
                     break
 
             cycle = last_completed_cycle + 1
+            cycle_start_epoch = time.time()
+            # Pull next queued atomic clause if prior cycle closed its direction (`U31.1`)
+            if not next_cycle_focal_tension and cur_queued_ladder_steps and cur_regular_cycles > 0:
+                next_q = cur_queued_ladder_steps.pop(0)
+                active_direction = next_q
+                last_macro_direction = next_q
+                wlog(f"Popped next queued atomic clause for Cycle {cycle}: {next_q[:90]}")
+
             eff_cycle_mode = (
                 "unify"
-                if (active_mode == "unify" or force_inprocess_unify_next)
+                if (
+                    active_mode == "unify"
+                    or cur_force_inprocess_unify_next
+                    or (cur_notes_since_unify >= MAX_PASSES_WITHOUT_UNIFY and len(recent_kept_4) >= 2)
+                )
                 else active_mode
             )
             is_unify_cycle = eff_cycle_mode == "unify"
-            force_inprocess_unify_next = False
+            cur_force_inprocess_unify_next = False
 
             bundle_txt, state_was_oversized = build_charter_and_state_bundle(44000)
             if state_was_oversized:
-                log(
-                    f"Warning: {state_path} exceeded inlined UTF-8 bundle cap; flagging Referee prune"
-                )
+                wlog(f"Warning: {state_path} exceeded inlined UTF-8 bundle cap; flagging Referee prune")
             focal_target = extract_default_focal_target(
                 active_direction, eff_cycle_mode, next_cycle_focal_tension
             )
             anti_port_block = "" if is_unify_cycle else build_anti_port_steer_block()
+            stale_spine_ctx = f"\n⚠️ {stale_spine_note}\n" if (stale_spine_flag and cur_regular_cycles == 0) else ""
             active_chat_block = (
-                f"\nHandoff / User / Carbon Context:\n{start_context}\n"
-                if start_context
-                else ""
+                stale_spine_ctx + (f"\nHandoff / User / Carbon Context:\n{start_context}\n" if start_context else "")
             )
             lit_digest_block = build_literature_digest()
             backlog_digest_block = build_open_backlog_digest()
             results_tail_block = read_results_tail(8)
-            recent_notes_for_pitch = (
-                recent_kept_4 if is_unify_cycle else recent_kept_4[-2:]
+            recent_notes_for_pitch = recent_kept_4 if is_unify_cycle else recent_kept_4[-2:]
+
+            # Check Galois-Wrapper Cooldown (`U14`): rotate 3rd-angle method prior if state already has an active closure/adjunction
+            state_txt_now = (
+                Path(state_path).read_text(encoding="utf-8", errors="replace").lower()
+                if Path(state_path).is_file()
+                else ""
+            )
+            has_active_closure = bool(
+                re.search(r"\b(?:galois\s+connection|moore\s+closure|closure\s+operator|adjunction|\\dashv)\b", state_txt_now)
             )
 
-            resolved_base_strat = active_strategy if strategy == "adaptive" else strategy
+            resolved_base_strat = cur_active_strategy if strategy == "adaptive" else strategy
             if is_unify_cycle:
                 cycle_strategy_used = (
                     "tournament" if resolved_base_strat == "tournament" else "standard_unify"
@@ -4820,19 +7324,20 @@ TASK
                 cycle_strategy_used = resolved_base_strat
 
             # ---------------------------------------------------------------
-            # Step A: Stateful Virtual-PI Loop (Pitch -> PI Critic -> arXiv .tex Index -> Turn-2 Proof)
+            # Step A: Stateful Virtual-PI Loop (Gear-1 Pitch -> PI Critic + Diet -> export.arxiv.org -> Turn-2 Proof)
             # ---------------------------------------------------------------
             handles: Dict[str, Any] = {}
             pitches: List[dict] = []
             draft_cycle_path = f"{notes_dir}/_draft_cycle-{cycle}.md"
             cycle_arxiv_temp_paths: Set[Path] = set()
             fetched_arxiv_summaries: List[str] = []
+            preserved_probe_paths: List[str] = []
 
             try:
-                # --- Round 1: Fast In-Memory Stateful Pitch(es) ---
+                # --- Round 1: Fast Gear-1 In-Memory Stateful Pitch(es) ---
                 if cycle_strategy_used == "tournament":
                     phase(f"Cycle {cycle} Round 1: 3-Angle Parallel Pitches ({track_label})")
-                    log(
+                    wlog(
                         f"Cycle {cycle} Round 1 starting (tournament, mode={eff_cycle_mode}) "
                         f"| focal='{focal_target[:72]}' | rem={max(0.0, remaining_min):.1f}m"
                     )
@@ -4842,9 +7347,7 @@ TASK
                         )
 
                     async def run_pitch_key_safe(a_key: str) -> dict:
-                        r_title = next(
-                            r["role"] for r in TOURNAMENT_PITCH_ROLES if r["key"] == a_key
-                        )
+                        r_title = next(r["role"] for r in TOURNAMENT_PITCH_ROLES if r["key"] == a_key)
                         p_txt = build_round1_pitch_prompt(
                             cycle,
                             a_key,
@@ -4858,6 +7361,8 @@ TASK
                             backlog_digest_block,
                             results_tail_block,
                             eff_cycle_mode,
+                            method_prior_idx_val=cur_method_prior_idx,
+                            has_active_closure_in_state=has_active_closure,
                         )
                         nudge = (
                             "Your Round-1 pitch turn was interrupted before `finish`. Do NOT write any "
@@ -4883,14 +7388,12 @@ TASK
                     raw_pitches = await parallel(angle_keys, run_pitch_key_safe)
                     valid_pitches = [p for p in raw_pitches if "_error" not in p]
                     for fp in [p for p in raw_pitches if "_error" in p]:
-                        log(
-                            f"Cycle {cycle} pitch '{fp['angle']}' failed: {fp['_error'][:110]}"
-                        )
+                        wlog(f"Cycle {cycle} pitch '{fp['angle']}' failed: {fp['_error'][:110]}")
                     if len(valid_pitches) >= 2:
                         pitches = valid_pitches
                     elif len(valid_pitches) == 1:
-                        log(
-                            f"Cycle {cycle}: 1/3 tournament pitch survived ({valid_pitches[0]['angle']}); continuing with surviving handle"
+                        wlog(
+                            f"Cycle {cycle}: 1/3 tournament pitch survived ({valid_pitches[0]['angle']}); continuing"
                         )
                         pitches = valid_pitches
                         cycle_strategy_used = "standard_fallback"
@@ -4905,10 +7408,7 @@ TASK
                         else f"Cycle {cycle} Explorer ({track_label}/{eff_cycle_mode})"
                     )
                     phase(f"Cycle {cycle} Round 1: Mathematical Pitch ({track_label})")
-                    log(
-                        f"Cycle {cycle} Round 1 starting ({cycle_strategy_used}) "
-                        f"| rem={max(0.0, remaining_min):.1f}m"
-                    )
+                    wlog(f"Cycle {cycle} Round 1 starting ({cycle_strategy_used}) | rem={max(0.0, remaining_min):.1f}m")
                     handles[single_key] = agent(role=single_role_label)
                     p_txt = build_round1_pitch_prompt(
                         cycle,
@@ -4923,6 +7423,8 @@ TASK
                         backlog_digest_block,
                         results_tail_block,
                         eff_cycle_mode,
+                        method_prior_idx_val=cur_method_prior_idx,
+                        has_active_closure_in_state=has_active_closure,
                     )
                     nudge = (
                         "Your Round-1 pitch was interrupted before `finish`. Do NOT write any `.md` "
@@ -4940,14 +7442,26 @@ TASK
                     s_pitch["angle"] = single_key
                     pitches = [s_pitch]
 
+                if has_active_closure:
+                    cur_method_prior_idx += 1
+
                 if all(bool(p.get("blocked_on_human")) for p in pitches):
                     free_all_handles(handles)
                     stop_reason = "explorer_blocked_on_human"
-                    log(f"Stopping session on Round-1 human blocker: {stop_reason}")
+                    wlog(f"Stopping session on Round-1 human blocker: {stop_reason}")
                     break
 
-                # Clean any temporary `_tmp_pitch_*` scripts before Round 1.5
-                cleanup_tmp_checks(include_orphaned_drafts=False)
+                # `W4-18`: Preserve Round-1 discovery probes (`_tmp_pitch_c{cycle}_*.py`) so PI Critic & Round 2 can inspect/reuse them!
+                r1_probes_now = sorted(
+                    str(p).replace("\\", "/")
+                    for p in Path(checks_dir).glob(f"_tmp_pitch_c{cycle}_*.py")
+                    if p.is_file()
+                )
+                recent_angles_hist = [
+                    str(c.get("winning_angle") or "")
+                    for c in cycle_history
+                    if "error" not in c and c.get("winning_angle")
+                ]
 
                 # --- Round 1.5: Dedicated Virtual PI Critic & Single-Finalist Falsifier ---
                 phase(f"Cycle {cycle} Round 1.5: Virtual PI Critic & Prior-Art Search ({track_label})")
@@ -4961,6 +7475,8 @@ TASK
                             focal_target,
                             eff_cycle_mode,
                             lit_digest_block,
+                            recent_angles_hist,
+                            r1_probes_now,
                         ),
                         PI_CRITIC_SCHEMA,
                         role=f"Cycle {cycle} Virtual PI Critic ({track_label})",
@@ -4970,18 +7486,17 @@ TASK
                     append_to_search_ledger(
                         f"C{cycle}", pi_res.get("desugared_queries_and_hits") or []
                     )
-                    log(
+                    wlog(
                         f"Cycle {cycle} PI Critic selected '{pi_res['selected_angle']}' "
                         f"({len(pi_res.get('desugared_queries_and_hits') or [])} search queries)"
                     )
                 except Exception as pi_exc:
-                    log(
-                        f"Cycle {cycle} PI Critic hit persistent error ({pi_exc}); "
-                        "using self-interrogation fallback"
+                    wlog(
+                        f"Cycle {cycle} PI Critic hit persistent error ({pi_exc}); using self-interrogation fallback"
                     )
                     pref_order = (
                         ["unifier", "skeptic", "direct", "standard"]
-                        if (is_unify_cycle or notes_since_last_unify >= 2)
+                        if (is_unify_cycle or cur_notes_since_unify >= 2)
                         else ["direct", "unifier", "skeptic", "standard"]
                     )
                     avail = {p["angle"]: p for p in pitches}
@@ -5001,12 +7516,8 @@ TASK
                         "arxiv_ids_to_fetch": [],
                         "gate_audit_summary": "Fallback self-interrogation.",
                         "selected_angle": chosen_k,
-                        "headline_question": str(
-                            avail[chosen_k].get("headline_question") or focal_target
-                        )[:220],
-                        "ambient_change_kind": str(
-                            avail[chosen_k].get("ambient_change_kind") or "CHARTER_NATIVE"
-                        ),
+                        "headline_question": str(avail[chosen_k].get("headline_question") or focal_target)[:220],
+                        "ambient_change_kind": str(avail[chosen_k].get("ambient_change_kind") or "CHARTER_NATIVE"),
                         "single_theorem_contract": avail[chosen_k]["candidate_theorem_or_reduction"],
                         "pi_pushbacks": [
                             "Verify against root Charter §1 forbidden primitives and peel all conservative wrappers candidly.",
@@ -5016,19 +7527,22 @@ TASK
                         "requested_pdfs": [],
                     }
 
-                # Clean any optional `_tmp_pi_*` probe before unpacking arXiv `.tex` outlines
-                cleanup_tmp_checks(include_orphaned_drafts=False)
+                # Mechanical Post-PI Contract Diet (`W4-15`, `U37`): cap `<= 120` w contract & `<= 2` pushbacks BEFORE Round 2!
+                pi_res, pi_overflow = enforce_pi_critic_contract_diet(pi_res)
+                if pi_overflow:
+                    wlog(f"Cycle {cycle} PI Contract Diet trimmed {len(pi_overflow)} overflow clause(s)/pushback(s) to deferred_leads")
 
+                # Unpack up to 4 arXiv preprints via `export.arxiv.org` verification + permanent `24` KB outlines (`W4-16`)!
                 arxiv_candidates = list(pi_res.get("arxiv_ids_to_fetch") or []) + list(
                     pi_res.get("requested_pdfs") or []
                 )
                 if arxiv_candidates:
                     fetched_arxiv_summaries, cycle_arxiv_temp_paths = (
-                        fetch_and_index_arxiv_preprints(arxiv_candidates, max_fetch=2)
+                        fetch_and_index_arxiv_preprints(arxiv_candidates, max_fetch=4)
                     )
                     if fetched_arxiv_summaries:
-                        log(
-                            f"Cycle {cycle}: unpacked {len(fetched_arxiv_summaries)} arXiv preprint outline(s) for Round 2 & Referee"
+                        wlog(
+                            f"Cycle {cycle}: unpacked {len(fetched_arxiv_summaries)} permanent arXiv outline(s) for Round 2 & Referee"
                         )
 
                 avail_map = {p["angle"]: p for p in pitches}
@@ -5038,17 +7552,13 @@ TASK
                     pi_res["selected_angle"] = selected_key
                 selected_pitch = avail_map[selected_key]
 
-                # §1.3 Deterministic 0-cycle HORIZONTAL_EXTENSION block while Charter frontiers remain open
+                # Deterministic 0-cycle HORIZONTAL_EXTENSION block while Charter frontiers remain open
                 if has_open_charter_frontiers() and (
                     selected_pitch.get("ambient_change_kind") == "HORIZONTAL_EXTENSION"
                     or pi_res.get("ambient_change_kind") == "HORIZONTAL_EXTENSION"
                 ):
                     alt_pitch = next(
-                        (
-                            p
-                            for p in pitches
-                            if p.get("ambient_change_kind") != "HORIZONTAL_EXTENSION"
-                        ),
+                        (p for p in pitches if p.get("ambient_change_kind") != "HORIZONTAL_EXTENSION"),
                         None,
                     )
                     if alt_pitch is not None and alt_pitch["angle"] != selected_key:
@@ -5056,36 +7566,41 @@ TASK
                         selected_key = alt_pitch["angle"]
                         selected_pitch = alt_pitch
                         pi_res["selected_angle"] = selected_key
-                        pi_res["headline_question"] = str(
-                            alt_pitch.get("headline_question") or focal_target
-                        )[:220]
-                        pi_res["ambient_change_kind"] = str(
-                            alt_pitch.get("ambient_change_kind") or "CHARTER_NATIVE"
-                        )
-                        pi_res["single_theorem_contract"] = alt_pitch[
-                            "candidate_theorem_or_reduction"
-                        ]
-                        log(
+                        pi_res["headline_question"] = str(alt_pitch.get("headline_question") or focal_target)[:220]
+                        pi_res["ambient_change_kind"] = str(alt_pitch.get("ambient_change_kind") or "CHARTER_NATIVE")
+                        pi_res["single_theorem_contract"] = alt_pitch["candidate_theorem_or_reduction"]
+                        pi_res, _ = enforce_pi_critic_contract_diet(pi_res)
+                        wlog(
                             f"Cycle {cycle}: blocked 0-cycle HORIZONTAL_EXTENSION pitch '{blocked_k}'; "
                             f"redirected to '{selected_key}' ({pi_res['ambient_change_kind']})"
                         )
                     else:
                         pi_res["ambient_change_kind"] = "CHARTER_NATIVE"
                         pi_res["single_theorem_contract"] = (
-                            f"[0-CYCLE HORIZONTAL_EXTENSION BLOCKED: Work strictly on Charter §1-§2's primary object "
-                            f"to answer `{focal_target}` — do NOT introduce unrequested off-Charter problem families!] "
+                            f"[0-CYCLE HORIZONTAL_EXTENSION BLOCKED: Work strictly on Charter §1-§2 to answer `{focal_target}`!] "
                             + str(pi_res.get("single_theorem_contract") or "")
                         )
-                        log(
-                            f"Cycle {cycle}: clamped single-pitch HORIZONTAL_EXTENSION contract back to Charter §1-§2"
-                        )
+                        wlog(f"Cycle {cycle}: clamped single-pitch HORIZONTAL_EXTENSION contract back to Charter §1-§2")
 
-                # Immediately pop and `del` all unchosen Explorer handles (holding ONLY `selected_key` alive)
+                # Immediately pop and `del` unchosen Explorer handles AND delete ONLY unchosen pitch probes (`W4-18`)!
                 for k in list(handles.keys()):
                     if k != selected_key:
                         pop_and_free_handle(handles, k)
+                        unchosen_probe = Path(checks_dir) / f"_tmp_pitch_c{cycle}_{k}.py"
+                        try:
+                            unchosen_probe.unlink(missing_ok=True)
+                        except Exception:
+                            pass
 
-                # Gather unchosen bonus leads so nothing is lost
+                # Collect surviving winning pitch probe + PI probe so Round 2 & Referee can reuse/promote them (`W4-18`)
+                for cand_probe in (
+                    Path(checks_dir) / f"_tmp_pitch_c{cycle}_{selected_key}.py",
+                    Path(checks_dir) / f"_tmp_pi_c{cycle}.py",
+                ):
+                    if cand_probe.is_file():
+                        preserved_probe_paths.append(str(cand_probe).replace("\\", "/"))
+                        cycle_arxiv_temp_paths.add(cand_probe)
+
                 collected_deferred: List[str] = list(pi_res.get("deferred_leads") or [])
                 for p in pitches:
                     for bl in (p.get("bonus_side_leads") or []):
@@ -5102,6 +7617,7 @@ TASK
                     rem_r2,
                     fetched_arxiv_summaries,
                     is_unify_cycle,
+                    preserved_probe_paths,
                 )
                 turn2_nudge = (
                     f"Your Round-2 proof turn was interrupted before calling `finish`. Check if "
@@ -5138,66 +7654,66 @@ TASK
                 if not Path(actual_draft).is_file() and Path(draft_cycle_path).is_file():
                     actual_draft = draft_cycle_path
 
-                # §1.2 Mechanical Single-Theorem & `< 27` KB / `360`-line Turn-2b Theorem-Split Gate
-                draft_size_b = (
-                    Path(actual_draft).stat().st_size if Path(actual_draft).is_file() else 0
-                )
-                draft_line_cnt = (
-                    len(
-                        Path(actual_draft)
-                        .read_text(encoding="utf-8", errors="replace")
-                        .splitlines()
+                # Word/Paragraph/Footer-Aware Structure Gate (ZERO 360-line cliff! `U5`, `U31.2`, `W4-2`, `W4-10`)
+                if Path(actual_draft).is_file():
+                    raw_draft_txt = Path(actual_draft).read_text(encoding="utf-8", errors="replace")
+                    wrapped_d, wrap_cnt_d = wrap_overlong_prose_lines(raw_draft_txt, max_line_bytes=500)
+                    if wrap_cnt_d > 0 and wrapped_d != raw_draft_txt:
+                        with Path(actual_draft).open("w", encoding="utf-8", newline="\n") as f:
+                            f.write(wrapped_d)
+                        raw_draft_txt = wrapped_d
+                    st_metrics = analyze_note_structure(raw_draft_txt, is_unify=is_unify_cycle)
+                    exp_thm_cnt = max(
+                        1,
+                        int(exp_res.get("top_level_theorem_count") or 1),
+                        int(st_metrics["structural_theorem_count"]),
                     )
-                    if Path(actual_draft).is_file()
-                    else 0
-                )
-                exp_thm_cnt = max(1, int(exp_res.get("top_level_theorem_count") or 1))
-                needs_theorem_split = (
-                    draft_size_b > 27_000
-                    or draft_line_cnt > 360
-                    or (exp_thm_cnt >= 2 and not is_unify_cycle)
-                )
-                if (
-                    Path(actual_draft).is_file()
-                    and needs_theorem_split
-                    and selected_key in handles
-                ):
-                    sz_kb = draft_size_b // 1024
-                    log(
-                        f"Cycle {cycle} draft is {sz_kb} KB / {draft_line_cnt}L / {exp_thm_cnt} thm(s) "
-                        "(>27 KB / 360L / >=2-thm gate); running 1-edit Turn-2b theorem split"
-                    )
-                    trim_prompt = (
-                        f"`{actual_draft}` is `{sz_kb} KB` (`{draft_line_cnt}` lines, `top_level_theorem_count={exp_thm_cnt}`), "
-                        f"exceeding the `< 27 KB / 360-line / single-theorem` gate. In ONE clean edit (ZERO shell byte-counting "
-                        f"commands, and NEVER squeeze multiple theorems into 400-byte lines!), **move all secondary theorems/clauses "
-                        f"in full into `deferred_leads`**, keeping ONLY your single primary theorem/engine lemma and its complete "
-                        f"unpacked 1-step-per-line proof + Hypothesis-Sharpness Triad (`15-22` KB, `< 320` lines, "
-                        f"`top_level_theorem_count = 1`), call `finish`, and reply `Done.`"
-                    )
-                    try:
-                        trim_res = await call_stateful_turn_with_retry(
-                            handles,
-                            selected_key,
-                            trim_prompt,
-                            EXPLORER_SCHEMA,
-                            f"Cycle {cycle} Prover Split ({selected_key})",
-                            f"Finish splitting secondary theorems out of `{actual_draft}` to `deferred_leads`, call `finish`, and reply `Done.`",
-                            stage_timeout_sec=STAGE_TIMEOUT_TRIM_SEC,
+                    needs_theorem_split = st_metrics["needs_split"] or (exp_thm_cnt >= 2 and not is_unify_cycle)
+                    if needs_theorem_split and selected_key in handles:
+                        wlog(
+                            f"Cycle {cycle} draft exceeded structure gate "
+                            f"({st_metrics['body_bytes'] // 1024} KB body / {st_metrics['body_words']}w / "
+                            f"struct_thm={st_metrics['structural_theorem_count']}); running 1-edit Turn-2b split"
                         )
-                        for dl in (trim_res.get("deferred_leads") or []):
-                            if str(dl).strip():
-                                collected_deferred.append(str(dl).strip())
-                        exp_res = trim_res
-                        cand_after = (
-                            str(trim_res.get("draft_path") or actual_draft)
-                            .strip()
-                            .replace("\\", "/")
+                        trim_prompt = (
+                            f"`{actual_draft}` is `{st_metrics['body_bytes'] // 1024} KB` body (`{st_metrics['body_words']}` words, "
+                            f"`structural_theorem_count={exp_thm_cnt}`), exceeding the `{st_metrics['pre_referee_max_bytes'] // 1000}` KB body / "
+                            f"`2,200`-word / single-theorem gate (reserving `2.5` KB for Python's Audit Footer). In ONE clean edit "
+                            f"(ZERO shell byte-counting commands, NEVER compress prose into 500-byte lines!), **move all secondary "
+                            f"theorems/parts in full into `deferred_leads`**, keeping ONLY your single primary theorem/engine lemma "
+                            f"with complete 1-step-per-line proof and Gemini-first `[Ambient | Foundation | Frozen-Quantifiers]` headers "
+                            f"(`<= {st_metrics['pre_referee_max_bytes'] // 1000}` KB body, `<= 2,000` words, `top_level_theorem_count = 1`), "
+                            f"call `finish`, and reply `Done.`"
                         )
-                        if Path(cand_after).is_file():
-                            actual_draft = cand_after
-                    except Exception as trim_exc:
-                        log(f"Hot split warning (continuing to Referee): {trim_exc}")
+                        try:
+                            trim_res = await call_stateful_turn_with_retry(
+                                handles,
+                                selected_key,
+                                trim_prompt,
+                                EXPLORER_SCHEMA,
+                                f"Cycle {cycle} Prover Split ({selected_key})",
+                                f"Finish splitting secondary theorems out of `{actual_draft}` to `deferred_leads`, call `finish`, and reply `Done.`",
+                                stage_timeout_sec=STAGE_TIMEOUT_TRIM_SEC,
+                            )
+                            for dl in (trim_res.get("deferred_leads") or []):
+                                if str(dl).strip():
+                                    collected_deferred.append(str(dl).strip())
+                            exp_res = trim_res
+                            cand_after = (
+                                str(trim_res.get("draft_path") or actual_draft)
+                                .strip()
+                                .replace("\\", "/")
+                            )
+                            if Path(cand_after).is_file():
+                                actual_draft = cand_after
+                            post_t2b_txt = Path(actual_draft).read_text(encoding="utf-8", errors="replace")
+                            post_t2b_m = analyze_note_structure(post_t2b_txt, is_unify=is_unify_cycle)
+                            wlog(
+                                f"Post-Turn-2b structure check: {post_t2b_m['body_bytes'] // 1024} KB / "
+                                f"{post_t2b_m['body_words']}w / struct_thm={post_t2b_m['structural_theorem_count']}"
+                            )
+                        except Exception as trim_exc:
+                            wlog(f"Hot split warning (continuing to Referee): {trim_exc}")
 
             except Exception as exc:
                 free_all_handles(handles)
@@ -5205,13 +7721,11 @@ TASK
                     Path(draft_cycle_path).unlink(missing_ok=True)
                 except Exception:
                     pass
-                cleanup_tmp_checks(include_orphaned_drafts=True)
+                cleanup_tmp_checks(include_orphaned_drafts=True, clean_pycache_tmp=True)
                 consecutive_errors += 1
-                log(f"Cycle {cycle} Step A failed: {exc}")
-                cycle_history.append(
-                    {"cycle": cycle, "error": f"Step A failed: {exc}"}
-                )
-                if consecutive_errors >= 2 or stop_after_one_cycle:
+                wlog(f"Cycle {cycle} Step A failed: {exc}")
+                cycle_history.append({"cycle": cycle, "error": f"Step A failed: {exc}"})
+                if consecutive_errors >= 2 or cycles_per_slice == 1:
                     stop_reason = f"explorer_error ({exc})"
                     break
                 continue
@@ -5222,13 +7736,13 @@ TASK
                     Path(actual_draft).unlink(missing_ok=True)
                 except Exception:
                     pass
-                cleanup_tmp_checks(include_orphaned_drafts=True)
+                cleanup_tmp_checks(include_orphaned_drafts=True, clean_pycache_tmp=True)
                 stop_reason = "explorer_blocked_on_human"
-                log(f"Stopping session on Round-2 human blocker: {stop_reason}")
+                wlog(f"Stopping session on Round-2 human blocker: {stop_reason}")
                 break
 
             # ---------------------------------------------------------------
-            # Step B: Cold Hostile Referee (+ Conditional Hot-Cache `GAP` Rebuttal) & Atomic Promotion
+            # Step B: Strictly Read-Only Cold Hostile Referee (+ Hot-Cache Rebuttal) & Atomic Promotion
             # ---------------------------------------------------------------
             phase(f"Cycle {cycle}: Cold Hostile Referee & Subtractive Ratchet ({track_label})")
             node_title = (
@@ -5243,9 +7757,9 @@ TASK
             )
             prover_audit_block = (
                 f"- Prover `top_level_theorem_count`: {exp_res.get('top_level_theorem_count', 1)}\n"
-                f"- Prover Hypothesis-Sharpness Triad (`used_hypotheses_audit`): {exp_res.get('used_hypotheses_audit', 'n/a')}\n"
-                f"- Prover `delicate_step_to_check` (aim your hostile verification / finite Python probe here!): "
-                f"{exp_res.get('delicate_step_to_check', 'n/a')}"
+                f"- Prover Hypothesis-Sharpness Audit (`used_hypotheses_audit`): {exp_res.get('used_hypotheses_audit', 'n/a')}\n"
+                f"- Prover `verifier_scope`: {exp_res.get('verifier_scope', 'n/a')}\n"
+                f"- Prover `delicate_step_to_check`: {exp_res.get('delicate_step_to_check', 'n/a')}"
             )
             pi_search_lines = [
                 f"- {qh}" for qh in (pi_res.get("desugared_queries_and_hits") or [])[:6]
@@ -5255,6 +7769,11 @@ TASK
                 if pi_search_lines
                 else "No prior-art collisions recorded by PI Critic in Round 1.5."
             )
+            prover_meta_dict = {
+                "used_hypotheses_audit": exp_res.get("used_hypotheses_audit", ""),
+                "verifier_scope": exp_res.get("verifier_scope", ""),
+                "closed_backlog_items": exp_res.get("closed_backlog_items") or [],
+            }
 
             try:
                 referee_res = await run_step_b_referee_and_commit(
@@ -5272,17 +7791,20 @@ TASK
                     cycle_temp_preserve=cycle_arxiv_temp_paths,
                     hot_prover_handles=handles,
                     hot_prover_key=selected_key,
+                    prover_meta=prover_meta_dict,
+                    pass_start_epoch=cycle_start_epoch,
                 )
                 last_completed_cycle = cycle
+                cycles_executed_in_slice += 1
             except Exception as exc:
                 free_all_handles(handles)
                 consecutive_errors += 1
-                log(f"Cycle {cycle} Referee failed: {exc}")
+                wlog(f"Cycle {cycle} Referee failed: {exc}")
                 try:
                     Path(actual_draft).unlink(missing_ok=True)
                 except Exception:
                     pass
-                cleanup_tmp_checks(include_orphaned_drafts=True)
+                cleanup_tmp_checks(include_orphaned_drafts=True, clean_pycache_tmp=True)
                 cycle_history.append(
                     {
                         "cycle": cycle,
@@ -5291,17 +7813,17 @@ TASK
                         "error": f"Referee failed: {exc}",
                     }
                 )
-                if consecutive_errors >= 2 or stop_after_one_cycle:
+                if consecutive_errors >= 2 or cycles_per_slice == 1:
                     stop_reason = f"referee_error ({exc})"
                     break
                 continue
             finally:
                 free_all_handles(handles)
 
-            # Bounded 1-cycle Adaptive Tournament transitions (counted strictly on `regular_cycles_this_session`!)
+            # Bounded 1-cycle Adaptive Tournament transitions
             if strategy == "adaptive" and not is_unify_cycle:
                 needs_tournament_burst = (
-                    referee_res["rigor_verdict"] == "GAP"
+                    referee_res["rigor_verdict"] in ("GAP", "REFUTED")
                     or referee_res["clarity_verdict"] == "NEEDS_RECAST"
                     or is_decorative_or_noncharter_port(referee_res)
                 )
@@ -5310,27 +7832,36 @@ TASK
                     and not needs_tournament_burst
                     and referee_res["clarity_verdict"] == "CRISP"
                 )
-                if regular_cycles_this_session >= adaptive_tournament_cycles:
+                if cur_regular_cycles >= adaptive_tournament_cycles:
                     if needs_tournament_burst:
-                        active_strategy = "tournament"
-                        adaptive_burst_active = True
-                    elif active_strategy == "tournament" and (
-                        regular_cycles_this_session == adaptive_tournament_cycles
-                        or (adaptive_burst_active and clean_tournament_resolution)
+                        cur_active_strategy = "tournament"
+                        cur_adaptive_burst = True
+                    elif cur_active_strategy == "tournament" and (
+                        cur_regular_cycles == adaptive_tournament_cycles
+                        or (cur_adaptive_burst and clean_tournament_resolution)
                     ):
-                        active_strategy = "standard"
-                        adaptive_burst_active = False
+                        cur_active_strategy = "standard"
+                        cur_adaptive_burst = False
                 if last_cycle_record is not None:
-                    last_cycle_record["next_active_strategy"] = active_strategy
+                    last_cycle_record["next_active_strategy"] = cur_active_strategy
 
             remaining_after_min = (session_deadline_epoch - time.time()) / 60.0
             kept_after_cycle = discover_recent_kept_notes(4)
             clause_debt_now = bool(last_cycle_record and last_cycle_record.get("clause_debt"))
 
+            # Automatic Cold Senior Campaign Referee trigger: after spine consolidation OR every 3 verified passes (`U11.1`)
+            if (
+                (is_unify_cycle and cur_working_spine_consolidated)
+                or (cur_verified_passes > 0 and (last_completed_cycle - cur_last_campaign_ref_cycle) >= 3)
+            ):
+                await run_senior_campaign_referee(cycle, standalone=False)
+                if stop_reason:
+                    break
+
             # ---------------------------------------------------------------
-            # Step B.5: Carbon High Proof-Crux OR Gated Proof-Reading Unification (+ Opening Spine-Lock Reservation!)
+            # Step B.5: Carbon High Proof-Crux OR Gated Proof-Reading Unification (`MAX_PASSES_WITHOUT_UNIFY = 5` & `U30.2` Harvest!)
             # ---------------------------------------------------------------
-            opening_spine_lock_active = (not opening_spine_locked) and detect_unsettled_foundations(
+            opening_consolidate_active = (not cur_working_spine_consolidated) and detect_unsettled_foundations(
                 active_direction
             )
             ref_escalate = bool(referee_res["escalate_to_carbon"])
@@ -5342,24 +7873,24 @@ TASK
                     else ""
                 )
             )
-            can_reserve_for_spine_lock = (
-                opening_spine_lock_active
-                and (max_session_cycles - verified_passes_this_session) >= 2
+            can_reserve_for_spine = (
+                opening_consolidate_active
+                and (max_session_cycles - cur_verified_passes) >= 2
             )
-            if can_reserve_for_spine_lock and ref_escalate and carbon_budget_remaining > 0:
-                log(
-                    f"Cycle {cycle}: reserving opening Carbon High slot for Foundational Spine Lock "
+            if can_reserve_for_spine and ref_escalate and cur_carbon_budget > 0:
+                wlog(
+                    f"Cycle {cycle}: reserving opening Carbon High slot for Working Spine Consolidation "
                     "(deferring early proof_crux escalation until spine is unified)"
                 )
             elif (
-                carbon_budget_remaining > 0
+                cur_carbon_budget > 0
                 and ref_escalate
                 and carbon_brief
-                and node_title.lower() not in already_escalated_lower
-                and remaining_after_min >= max(wrapup_reserve_min + 18.0, 28.0)
+                and node_title.lower() not in cur_already_escalated_lower
+                and remaining_after_min >= max(cur_wrapup_reserve + 18.0, 28.0)
             ):
-                carbon_seq += 1
-                c_id = f"carbon-{carbon_seq}"
+                cur_carbon_seq += 1
+                c_id = f"carbon-{cur_carbon_seq}"
                 c_draft = f"{notes_dir}/_draft_{c_id}.md"
                 pending_carbon_escalation = {
                     "source": f"referee_cycle_{cycle}",
@@ -5376,13 +7907,12 @@ TASK
                     "track": track_label,
                 }
                 stop_reason = "pause_for_carbon"
-                log(
+                wlog(
                     f"Pausing for Carbon High [proof_crux] ({c_id}) on '{node_title}' "
-                    f"(rem={remaining_after_min:.1f}m, budget={carbon_budget_remaining})"
+                    f"(rem={remaining_after_min:.1f}m, budget={cur_carbon_budget})"
                 )
                 break
 
-            # Gated automatic `"concept_unify"` (+ 2-note trigger for `/mp-day`, Opening Spine-Lock, & 2-step `deepen` Lemma Ladders!)
             ladder_active = (
                 active_mode == "deepen"
                 and "[ladder" in f"{active_direction} {next_cycle_focal_tension}".lower()
@@ -5391,15 +7921,20 @@ TASK
                 2
                 if (
                     total_session_minutes <= 260.0
-                    or opening_spine_lock_active
+                    or opening_consolidate_active
                     or ladder_active
                 )
                 else 3
             )
+            late_harvest_due = should_trigger_late_campaign_carbon_unify(
+                cur_carbon_budget, cur_verified_passes, remaining_after_min, cur_notes_since_unify
+            )
             unify_due = len(kept_after_cycle) >= 2 and (
-                notes_since_last_unify >= unify_note_threshold
+                cur_notes_since_unify >= unify_note_threshold
+                or cur_notes_since_unify >= MAX_PASSES_WITHOUT_UNIFY
+                or late_harvest_due
                 or (
-                    notes_since_last_unify >= 2
+                    cur_notes_since_unify >= 2
                     and (
                         referee_res["clarity_verdict"] == "NEEDS_RECAST"
                         or clause_debt_now
@@ -5408,29 +7943,39 @@ TASK
             )
             if (
                 unify_due
-                and verified_passes_this_session < max_session_cycles
-                and remaining_after_min >= max(wrapup_reserve_min + 18.0, 28.0)
+                and cur_verified_passes < max_session_cycles
+                and remaining_after_min >= max(cur_wrapup_reserve + 18.0, 28.0)
             ):
                 unify_tag = (
-                    f"Foundational Spine Lock after Cycle {cycle}"
-                    if opening_spine_lock_active
-                    else f"Unify Spine after Cycle {cycle}"
-                )
-                unify_hint = (
-                    "FOUNDATIONAL SPINE LOCK: Settle ONE canonical §2 paper definition in `RESEARCH_STATE.md` §1 (`### Canonical Paper Definition Spine`), prove the comparison/forgetful functor across competing `[CYCLE-AUXILIARY]` formalisms, and retire dominated formalisms into §5!"
-                    if opening_spine_lock_active
+                    f"Working Spine Consolidation after Cycle {cycle}"
+                    if opening_consolidate_active
                     else (
-                        "LEMMA LADDER STEP-3 ASSEMBLY: Combine the recent 2-step Lemma Ladder notes into the complete Main Theorem + classical specialization and retire scaffolding notes to §5!"
-                        if ladder_active
-                        else ""
+                        f"Late-Campaign Cross-Pillar Unification after Cycle {cycle}"
+                        if late_harvest_due
+                        else f"Unify Spine after Cycle {cycle}"
                     )
                 )
-                if (
-                    carbon_budget_remaining > 0
-                    and unify_tag.lower() not in already_escalated_lower
-                ):
-                    carbon_seq += 1
-                    c_id = f"carbon-{carbon_seq}"
+                unify_hint = (
+                    "WORKING SPINE CONSOLIDATION: Settle ONE provisional self-contained numbered-clause definition in "
+                    "`RESEARCH_STATE.md` §1 (`### Active Working Spine (Provisional — Open to Falsification)`), check `U34` "
+                    "axiom-independence (`C_{-i} |- C_i`), prove the comparison functor across competing `[CYCLE-AUXILIARY]` "
+                    "formalisms, and retire pre-existing dominated formalisms into §5!"
+                    if opening_consolidate_active
+                    else (
+                        "LATE-CAMPAIGN CROSS-PILLAR UNIFICATION HARVEST (`U30.2`): Compress this campaign's verified pillars "
+                        "into ONE subtractive engine lemma + clean Working Spine and retire duplicate auxiliary symbols to §5!"
+                        if late_harvest_due
+                        else (
+                            "LEMMA LADDER STEP-3 ASSEMBLY: Combine the recent 2-step Lemma Ladder notes into the complete "
+                            "Main Theorem and retire scaffolding notes to §5!"
+                            if ladder_active
+                            else ""
+                        )
+                    )
+                )
+                if cur_carbon_budget > 0 and unify_tag.lower() not in cur_already_escalated_lower:
+                    cur_carbon_seq += 1
+                    c_id = f"carbon-{cur_carbon_seq}"
                     c_draft = f"{notes_dir}/_draft_{c_id}.md"
                     pending_carbon_escalation = {
                         "source": f"auto_unify_cycle_{cycle}",
@@ -5438,9 +7983,7 @@ TASK
                         "carbon_id": c_id,
                         "carbon_draft_path": c_draft,
                         "node_name": unify_tag,
-                        "crux_brief": build_unify_brief(
-                            kept_after_cycle, focus_hint=unify_hint
-                        ),
+                        "crux_brief": build_unify_brief(kept_after_cycle, focus_hint=unify_hint),
                         "recent_note_paths": [p for p, _ in kept_after_cycle],
                         "note_path": (last_cycle_record or {}).get("note_path", ""),
                         "state_path": state_path,
@@ -5449,42 +7992,41 @@ TASK
                         "track": track_label,
                     }
                     stop_reason = "pause_for_carbon"
-                    log(
+                    wlog(
                         f"Triggering automatic Carbon High [concept_unify] ({c_id}: '{unify_tag}') after "
-                        f"{notes_since_last_unify} additive notes (rem={remaining_after_min:.1f}m)"
+                        f"{cur_notes_since_unify} passes without unify (rem={remaining_after_min:.1f}m)"
                     )
                     break
                 else:
-                    force_inprocess_unify_next = True
-                    log(
+                    cur_force_inprocess_unify_next = True
+                    wlog(
                         f"Scheduling in-process Proof-Reading Unification for next cycle "
-                        f"({notes_since_last_unify} additive notes, carbon_budget=0)"
+                        f"({cur_notes_since_unify} passes without unify, carbon_budget={cur_carbon_budget})"
                     )
 
             agent_claimed_done = bool(referee_res["should_stop_session"]) or (
                 exp_res.get("status") == "session_complete"
             )
             if agent_claimed_done and (
-                max_session_cycles <= 1 or remaining_after_min < min_cycle_margin_min
+                max_session_cycles <= 1 or remaining_after_min < cur_min_cycle_margin
             ):
                 stop_reason = "session_goal_completed"
-                log(f"Ending session cleanly: {stop_reason}")
+                wlog(f"Ending session cleanly: {stop_reason}")
                 break
 
             # ---------------------------------------------------------------
-            # Step C: Charter-Anchored Meta-Strategist (+ Mid-Campaign Prior-Art Audit)
+            # Step C: Charter-Anchored Meta-Strategist (skipped when `cur_force_inprocess_unify_next=True`, `W4-20`!)
             # ---------------------------------------------------------------
-            await maybe_run_meta_strategist(
-                cycle, agent_claimed_done=agent_claimed_done
-            )
+            await maybe_run_meta_strategist(cycle, agent_claimed_done=agent_claimed_done)
             if stop_reason:
                 break
 
             remaining_now_min = (session_deadline_epoch - time.time()) / 60.0
             if (
-                stop_after_one_cycle
-                and verified_passes_this_session < max_session_cycles
-                and remaining_now_min >= min_cycle_margin_min
+                cycles_executed_in_slice >= cycles_per_slice
+                and cur_verified_passes < max_session_cycles
+                and cur_attempted_passes < max_session_cycles + 2
+                and remaining_now_min >= cur_min_cycle_margin
             ):
                 stop_reason = "cycle_continue"
                 break
@@ -5492,9 +8034,7 @@ TASK
         # -------------------------------------------------------------------
         # Handback: carbon_rebuttal_needed | pause_for_carbon | cycle_continue | End-of-Session Audit & Synthesis
         # -------------------------------------------------------------------
-        remaining_final_min = max(
-            0.0, (session_deadline_epoch - time.time()) / 60.0
-        )
+        remaining_final_min = max(0.0, (session_deadline_epoch - time.time()) / 60.0)
         end_sha = get_git_head()
 
         def build_resume_args(
@@ -5514,35 +8054,46 @@ TASK
                 "mode": mode,
                 "active_mode": active_mode,
                 "strategy": strategy,
-                "active_strategy": active_strategy,
+                "active_strategy": cur_active_strategy,
                 "session_start_cycle_offset": session_start_cycle_offset,
-                "verified_passes_this_session": verified_passes_this_session,
-                "regular_cycles_this_session": regular_cycles_this_session,
-                "notes_since_last_unify": notes_since_last_unify,
-                "force_inprocess_unify_next": force_inprocess_unify_next,
-                "opening_spine_locked": opening_spine_locked,
+                "verified_passes_this_session": cur_verified_passes,
+                "attempted_passes_this_session": cur_attempted_passes,
+                "regular_cycles_this_session": cur_regular_cycles,
+                "notes_since_last_unify": cur_notes_since_unify,
+                "force_inprocess_unify_next": cur_force_inprocess_unify_next,
+                "working_spine_consolidated": cur_working_spine_consolidated,
+                "opening_spine_locked": cur_working_spine_consolidated,
                 "low_quota_policy": low_quota_policy,
-                "carbon_seq": carbon_seq,
+                "carbon_seq": cur_carbon_seq,
                 "carbon_draft_path": next_carbon_draft_path,
                 "carbon_draft_meta": next_carbon_draft_meta or {},
                 "adaptive_tournament_cycles": adaptive_tournament_cycles,
-                "adaptive_burst_active": adaptive_burst_active,
+                "adaptive_burst_active": cur_adaptive_burst,
                 "track": track,
                 "direction": direction,
                 "active_direction": active_direction,
                 "last_macro_direction": last_macro_direction,
                 "next_cycle_focal_tension": next_cycle_focal_tension,
+                "queued_ladder_steps": cur_queued_ladder_steps[:12],
+                "foundational_ladder": cur_foundational_ladder,
+                "active_conjecture": cur_active_conjecture,
                 "session_search_ledger": session_search_ledger[-28:],
+                "last_prior_art_audited_cycle": cur_last_prior_art_cycle,
+                "pending_prior_art_notes": cur_pending_prior_art_notes[-12:],
+                "last_campaign_referee_cycle": cur_last_campaign_ref_cycle,
+                "pass_durations_min": cur_pass_durations[-8:],
+                "method_prior_idx": cur_method_prior_idx,
                 "start_context": ctx,
                 "meta_interval_minutes": meta_interval_minutes,
                 "meta_interval_cycles": meta_interval_cycles,
-                "cycles_since_meta": cycles_since_meta,
-                "last_meta_epoch": last_meta_epoch,
+                "cycles_since_meta": cur_cycles_since_meta,
+                "last_meta_epoch": cur_last_meta_epoch,
                 "carbon_budget_remaining": new_carbon_budget,
                 "already_escalated_nodes": new_escalated,
                 "cycle_offset": last_completed_cycle,
                 "max_session_cycles": max_session_cycles,
                 "stop_after_one_cycle": stop_after_one_cycle,
+                "cycles_per_slice": cycles_per_slice,
                 "session_start_sha": start_sha,
                 "recent_cycles": cycle_history[-12:],
                 "meta_history": meta_history[-6:],
@@ -5552,10 +8103,12 @@ TASK
                 res["synthesize_only"] = True
             return res
 
+        thin_ptr = {"track": track, "session_id": session_id, "resume_session": True}
+
         if pending_carbon_rebuttal is not None:
             rebuttal_resume_dict = build_resume_args(
-                carbon_budget_remaining,
-                already_escalated_nodes,
+                cur_carbon_budget,
+                cur_already_escalated,
                 next_carbon_draft_path=pending_carbon_rebuttal["carbon_draft_path"],
                 next_carbon_draft_meta=pending_carbon_rebuttal["draft_meta"],
             )
@@ -5571,25 +8124,22 @@ TASK
                 "node_name": pending_carbon_rebuttal["node_name"],
                 "rigor_verdict": pending_carbon_rebuttal["rigor_verdict"],
                 "clarity_verdict": pending_carbon_rebuttal["clarity_verdict"],
-                "hostile_rejection_case": pending_carbon_rebuttal["hostile_rejection_case"],
-                "gaps_or_counterexamples": pending_carbon_rebuttal["gaps_or_counterexamples"],
-                "sore_thumbs_and_hypotheses": pending_carbon_rebuttal["sore_thumbs_and_hypotheses"],
+                "hostile_rejection_case": pending_carbon_rebuttal["hostile_rejection_case"][:360],
+                "gaps_or_counterexamples": pending_carbon_rebuttal["gaps_or_counterexamples"][:360],
+                "sore_thumbs_and_hypotheses": pending_carbon_rebuttal["sore_thumbs_and_hypotheses"][:240],
                 "referee_verify_scripts": pending_carbon_rebuttal["referee_verify_scripts"],
                 "remaining_minutes": round(remaining_final_min, 1),
                 "commit_sha": end_sha,
-                "carbon_rebuttal": pending_carbon_rebuttal,
-                "resume_args": rebuttal_resume_dict,
+                "thin_next_args": thin_ptr,
             }
-            log(
-                f"Requesting 1 Carbon High swarm rebuttal on '{pending_carbon_rebuttal['carbon_draft_path']}' "
+            wlog(
+                f"Requesting 1 Carbon High swarm repair on '{pending_carbon_rebuttal['carbon_draft_path']}' "
                 f"({pending_carbon_rebuttal['carbon_id']}) | rem={payload['remaining_minutes']}m"
             )
-            print(json.dumps(payload, indent=2))
+            print(json.dumps(payload, ensure_ascii=False))
 
         elif pending_carbon_escalation is not None:
-            new_escalated = already_escalated_nodes + [
-                pending_carbon_escalation["node_name"]
-            ]
+            # `W4-19c`: Do NOT decrement `cur_carbon_budget` or append `node_name` to `already_escalated_nodes` BEFORE Carbon runs!
             c_meta = {
                 "carbon_id": pending_carbon_escalation["carbon_id"],
                 "escalation_kind": pending_carbon_escalation["escalation_kind"],
@@ -5598,104 +8148,195 @@ TASK
                 "carbon_rebuttal_done": False,
             }
             resume_dict = build_resume_args(
-                max(0, carbon_budget_remaining - 1),
-                new_escalated,
+                cur_carbon_budget,
+                cur_already_escalated,
                 next_carbon_draft_path=pending_carbon_escalation["carbon_draft_path"],
                 next_carbon_draft_meta=c_meta,
             )
             save_session_state(resume_dict)
-            uncommitted_now = get_uncommitted_mp_files()
+            brief_file_rel = f"{notes_dir}/.carbon_brief_{pending_carbon_escalation['carbon_id']}.txt"
+            try:
+                Path(brief_file_rel).write_text(pending_carbon_escalation["crux_brief"], encoding="utf-8")
+            except Exception:
+                brief_file_rel = ""
             lc = last_cycle_record or {}
+            full_crux_brief = pending_carbon_escalation["crux_brief"][:2800]
+            carbon_esc_block = {
+                "carbon_id": pending_carbon_escalation["carbon_id"],
+                "escalation_kind": pending_carbon_escalation["escalation_kind"],
+                "carbon_draft_path": pending_carbon_escalation["carbon_draft_path"],
+                "node_name": pending_carbon_escalation["node_name"],
+                "recent_note_paths": pending_carbon_escalation["recent_note_paths"],
+                "crux_brief": full_crux_brief,
+                "crux_brief_file": brief_file_rel,
+                "state_path": state_path,
+                "results_path": results_path,
+                "notes_dir": notes_dir,
+            }
             payload = {
                 "status": "pause_for_carbon",
                 "session_id": session_id,
                 "track": track_label,
                 "low_quota_policy": low_quota_policy,
                 "cycle": lc.get("cycle", last_completed_cycle),
-                "highest_cycle": last_completed_cycle,
                 "completed_at": last_completed_at_hm,
-                "strategy": strategy,
-                "active_strategy": active_strategy,
                 "rigor_verdict": lc.get("rigor_verdict", ""),
                 "clarity_verdict": lc.get("clarity_verdict", ""),
                 "novelty_verdict": lc.get("novelty_verdict", ""),
                 "framework_role": lc.get("framework_role", ""),
                 "note_path": lc.get("note_path", ""),
-                "kept_note_path": lc.get("note_path", ""),
                 "commit_sha": end_sha,
-                "uncommitted_mp_files": uncommitted_now,
                 "chat_update": last_chat_update,
                 "meta_update": last_meta_update,
-                "last_cycle": last_cycle_record,
                 "remaining_minutes": round(remaining_final_min, 1),
-                "session_start_sha": start_sha,
-                "end_sha": end_sha,
                 "kill_carbon_worker": carbon_worker_to_kill,
+                "carbon_id": pending_carbon_escalation["carbon_id"],
                 "escalation_kind": pending_carbon_escalation["escalation_kind"],
-                "carbon_escalation": pending_carbon_escalation,
-                "resume_args": resume_dict,
+                "carbon_draft_path": pending_carbon_escalation["carbon_draft_path"],
+                "node_name": pending_carbon_escalation["node_name"],
+                "recent_note_paths": pending_carbon_escalation["recent_note_paths"],
+                "crux_brief": full_crux_brief,
+                "crux_brief_file": brief_file_rel,
+                "carbon_escalation": carbon_esc_block,
+                "thin_next_args": thin_ptr,
             }
-            log(
+            wlog(
                 f"Paused for Carbon High [{pending_carbon_escalation['escalation_kind']}] "
                 f"on '{pending_carbon_escalation['node_name']}' -> "
                 f"'{pending_carbon_escalation['carbon_draft_path']}' | rem={payload['remaining_minutes']}m"
             )
-            print(json.dumps(payload, indent=2))
+            print(json.dumps(payload, ensure_ascii=False))
 
         elif stop_reason == "cycle_continue":
-            next_dict = build_resume_args(
-                carbon_budget_remaining, already_escalated_nodes
-            )
+            next_dict = build_resume_args(cur_carbon_budget, cur_already_escalated)
             save_session_state(next_dict)
             uncommitted_now = get_uncommitted_mp_files()
             lc = last_cycle_record or {}
             done_id = lc.get("cycle", last_completed_cycle)
-            payload = {
+            raw_payload: Dict[str, Any] = {
                 "status": "cycle_continue",
                 "session_id": session_id,
                 "track": track_label,
                 "low_quota_policy": low_quota_policy,
                 "cycle": done_id,
-                "highest_cycle": last_completed_cycle,
-                "verified_passes_this_session": verified_passes_this_session,
-                "regular_cycles_this_session": regular_cycles_this_session,
                 "completed_at": last_completed_at_hm,
-                "strategy": strategy,
-                "active_strategy": active_strategy,
+                "active_strategy": cur_active_strategy,
                 "rigor_verdict": lc.get("rigor_verdict", ""),
                 "clarity_verdict": lc.get("clarity_verdict", ""),
                 "novelty_verdict": lc.get("novelty_verdict", ""),
                 "framework_role": lc.get("framework_role", ""),
                 "note_path": lc.get("note_path", ""),
-                "kept_note_path": lc.get("note_path", ""),
                 "commit_sha": end_sha,
-                "uncommitted_mp_files": uncommitted_now,
                 "remaining_minutes": round(remaining_final_min, 1),
-                "session_start_sha": start_sha,
-                "end_sha": end_sha,
+                "margin_min": cur_min_cycle_margin,
                 "kill_carbon_worker": carbon_worker_to_kill,
                 "chat_update": last_chat_update,
-                "meta_update": last_meta_update,
-                "last_cycle": last_cycle_record,
-                "next_args": next_dict,
+                "thin_next_args": thin_ptr,
             }
-            log(
+            if uncommitted_now:
+                raw_payload["uncommitted_mp_files"] = uncommitted_now[:4]
+            if last_meta_update:
+                raw_payload["meta_update"] = last_meta_update
+            if cur_charter_refutation_alert:
+                raw_payload["charter_refutation_alert"] = cur_charter_refutation_alert
+            thin_payload = build_thin_return_payload(raw_payload, max_bytes=1200)
+            wlog(
                 f"Pass {done_id} complete at {last_completed_at_hm} (sha={end_sha}); "
-                f"handing back (rem={payload['remaining_minutes']}m, next={active_strategy})"
+                f"thin handback ({len(json.dumps(thin_payload).encode('utf-8'))} B, rem={remaining_final_min:.1f}m)"
             )
-            print(json.dumps(payload, indent=2))
+            print(json.dumps(thin_payload, ensure_ascii=False))
+
+        elif fast_wrap_up:
+            # `< 45s` Emergency `fast_wrap_up` (`U27.1`): skip Prior-Art & Campaign Referee, roll unaudited notes forward, write crisp brief & commit!
+            phase(f"Fast Wrap-Up ({track_label})")
+            wlog("Running fast_wrap_up (`U27.1`): rolling unaudited notes to pending_prior_art_notes and committing atomically")
+            delta_notes = [
+                str(c.get("note_path") or "")
+                for c in cycle_history
+                if "error" not in c
+                and str(c.get("note_path") or "")
+                and (not isinstance(c.get("cycle"), int) or int(c.get("cycle") or 0) > cur_last_prior_art_cycle)
+            ]
+            rolled_pending = list(dict.fromkeys(cur_pending_prior_art_notes + delta_notes))[-12:]
+            cur_pending_prior_art_notes = rolled_pending
+            bp = Path(brief_path)
+            archived_brief_rel = f"{briefs_dir}/{session_stamp}_brief.md"
+            session_end_hm = datetime.now().strftime("%H:%M")
+            quick_rows = "\n".join(
+                f"- **Pass {c.get('cycle')}** (`{c.get('rigor_verdict')}/{c.get('clarity_verdict')}` · "
+                f"`{c.get('novelty_verdict')}`): [{c.get('node', 'Result')}]({c.get('note_path', '')}) — {c.get('takeaway', '')}"
+                for c in cycle_history[-8:]
+                if "error" not in c
+            ) or "- No new passes completed before fast wrap-up."
+            fast_brief_md = (
+                f"# Session Brief — `{track_label}` ({today} {session_end_hm}, Fast Wrap-Up)\n\n"
+                f"- **Stop Reason:** `fast_wrap_up` | **Verified Passes:** `{cur_verified_passes}` | "
+                f"**Diff:** `git diff {start_sha}..HEAD{git_diff_scope}`\n"
+                f"- **Deferred Prior-Art Audit:** `{len(rolled_pending)}` unaudited pass(es) rolled forward into `.session_state.json` for next session's first audit.\n\n"
+                f"## Completed Passes (Current Session)\n\n{quick_rows}\n\n"
+                f"## Fragile Seams & Human Verification Checklist\n\n"
+                f"- Fast wrap-up skipped full end-of-session Prior-Art and Senior Campaign Referee audits; run `/mp-critique` or resume to audit pending passes.\n"
+            )
+            bp.parent.mkdir(parents=True, exist_ok=True)
+            with bp.open("w", encoding="utf-8", newline="\n") as f:
+                f.write(fast_brief_md)
+            sanitize_portable_links_in_md(bp, repo_root_resolved)
+            abp = Path(archived_brief_rel)
+            abp.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(bp, abp)
+            sanitize_portable_links_in_md(abp, repo_root_resolved)
+            sync_session_brief_pdfs_to_literature(brief_path, requested_pdfs)
+            cleanup_tmp_checks(include_orphaned_drafts=True, clean_pycache_tmp=True)
+            git_ok, git_detail = git_commit_track_files(f"research({track_label}): fast wrap-up brief {today}")
+            final_sha = get_git_head()
+            push_detail = git_push_safe()[1] if should_auto_push() else "disabled"
+            # Preserve `pending_prior_art_notes` cleanly for the next session
+            save_session_state(build_resume_args(cur_carbon_budget, cur_already_escalated))
+            print(
+                json.dumps(
+                    {
+                        "status": "completed",
+                        "fast_wrap_up": True,
+                        "session_id": session_id,
+                        "completed_at": session_end_hm,
+                        "track": track_label,
+                        "highest_cycle": last_completed_cycle,
+                        "commit_sha": final_sha,
+                        "auto_push": push_detail,
+                        "kill_carbon_worker": carbon_worker_to_kill,
+                        "brief_path": brief_path,
+                        "pending_prior_art_count": len(rolled_pending),
+                        "headline": f"Fast wrap-up preserved {cur_verified_passes} verified pass(es).",
+                    },
+                    ensure_ascii=False,
+                )
+            )
 
         else:
-            # Cold Adversarial Prior-Art & Forward-Citation Auditor on runs with >= 2 verified passes
+            # Pre-synthesis Cold Senior Campaign Referee if >= 2 passes ran since last critique (`U11.1`)
             cycles_done_this_session = max(
-                verified_passes_this_session,
+                cur_verified_passes,
                 max(0, last_completed_cycle - session_start_cycle_offset),
             )
+            if cycles_done_this_session >= 2 and (last_completed_cycle - cur_last_campaign_ref_cycle) >= 2:
+                await run_senior_campaign_referee(f"pre-synth-{last_completed_cycle}", standalone=False)
+
+            # Delta-Only Cold Adversarial Prior-Art Auditor + Deterministic 3-File Demotion Sync (`U27.1`, `W4-13`)
+            delta_claims_to_audit = [
+                c
+                for c in cycle_history
+                if "error" not in c
+                and (
+                    not isinstance(c.get("cycle"), int)
+                    or int(c.get("cycle") or 0) > cur_last_prior_art_cycle
+                )
+            ]
             prior_art_res = None
-            if cycles_done_this_session >= 2:
-                phase(f"Adversarial Prior-Art & Wrapper-Peeling Audit ({track_label})")
-                log(
-                    f"Running Cold Prior-Art Auditor ({cycles_done_this_session} verified passes this session)"
+            if len(delta_claims_to_audit) >= 2 or cur_pending_prior_art_notes:
+                phase(f"Delta-Only Adversarial Prior-Art Audit ({track_label})")
+                wlog(
+                    f"Running Delta-Only Cold Prior-Art Auditor ({len(delta_claims_to_audit)} delta pass(es) "
+                    f"+ {len(cur_pending_prior_art_notes)} rolled-over note(s))"
                 )
                 pa_bundle, _ = build_charter_and_state_bundle(40000)
                 ledger_fmt = (
@@ -5703,15 +8344,23 @@ TASK
                     if session_search_ledger
                     else "No in-cycle search ledger entries recorded."
                 )
-                prior_art_prompt = f"""You are a cold, skeptical **Adversarial Prior-Art & Functorial-Peeling Auditor** reviewing a {cycles_done_this_session}-pass pure-mathematics session (track: `{track_label}`, primary foundation: `{primary_foundation}`).
-Your SOLE job is to play a tough referee testing whether the session's top 3-5 claimed results are already known in the literature (including **recent `Year+1 -> present` follow-up preprints**!) OR reduce to known classical results once conservative wrappers are peeled off.
+                pending_pa_blk = (
+                    "\nROLLED-OVER UNAUDITED NOTES FROM PRIOR FAST WRAP-UP:\n"
+                    + "\n".join(f"- `{p}`" for p in cur_pending_prior_art_notes)
+                    if cur_pending_prior_art_notes
+                    else ""
+                )
+                prior_art_prompt = f"""You are a cold, skeptical **Delta-Only Adversarial Prior-Art & Functorial-Peeling Auditor** reviewing unaudited passes on track `{track_label}` (`Primary foundation: {primary_foundation}`).
+Your SOLE job is to test whether the unaudited headline claims below are already known in the literature (`Year+1 -> present` follow-ups!) OR reduce to known classical results once conservative wrappers are peeled off.
+
+{TWO_SIDED_SEARCH_WEB_RULE}
 
 {pa_bundle}
 
-SESSION CYCLE CLAIMS
-{json.dumps(cycle_history[-12:], indent=2)}
+UNAUDITED DELTA CYCLE CLAIMS (AUDIT THESE ONLY!)
+{json.dumps(delta_claims_to_audit[-10:], indent=2)}{pending_pa_blk}
 
-ALREADY-EXECUTED IN-CYCLE SEARCH LEDGER (DO NOT REPEAT THESE IDENTICAL QUERIES — AUDIT UNCOVERED & CROSS-CYCLE CLAIMS!)
+ALREADY-EXECUTED IN-CYCLE SEARCH LEDGER (DO NOT REPEAT!)
 {ledger_fmt}
 
 LOCAL LITERATURE DIGEST & `RESULTS.tsv` TAIL
@@ -5720,11 +8369,11 @@ LOCAL LITERATURE DIGEST & `RESULTS.tsv` TAIL
 {read_results_tail(10)}
 ```
 
-TASK (fast & surgical — target <= 7 minutes!)
-1. Pick the top 3-5 headline theorems/constructions from this session (inspecting targeted slices of 1-3 notes or `references/notes/*.md` digests if checking exact hypotheses; avoid raw `read_file` on `> 2.5 MB` binary PDFs; NEVER edit `.tex` or `{brief_path}`, NEVER run `git`).
-2. **MANDATORY FUNCTORIAL PEELING & FORWARD-CITATION SEARCH:** First write `desugared_core` (peeling off spatial $\\mathcal{{O}}(X) \\leftrightarrow X$, $\\operatorname{{Sub}}(1)$, Yoneda, $\\mathcal{{C}}^{{\\mathrm{{op}}}}$, Stone/Gleason/Riesz dualities into standard neighboring-field terminology). Run targeted `search_web` queries ONLY on uncovered angles and `2018-2026` follow-ups not already settled in the ledger above!
-3. Classify each claim candidly (`KNOWN_RECOVERED` | `TRIVIAL_REPACKAGING` | `EXTENDS_PRIOR_ART` | `NONTRIVIAL_BRIDGE` | `NEEDS_PRIOR_ART_CHECK` | `APPARENTLY_NEW`).
-4. **PERSIST LATE DEMOTIONS INTO `{state_path}` §2 & CACHE LITERATURE:** If any active row in `{state_path}` §2 is `KNOWN_RECOVERED` or `TRIVIAL_REPACKAGING` (or should be downgraded to `[SHARPENS Author Year]`), annotate that badge correction directly into `{state_path}` §2 right now so future sessions inherit it! Append newly discovered papers as compact 1-line (`<= 250` chars) entries in `references/LITERATURE.md` (listing genuinely paywalled papers only under §1; portable relative links only).
+TASK (`<= 7` minutes!)
+1. Pick the top 3-5 unaudited headline claims above. Never edit `.tex` or `{brief_path}`, never run `git`.
+2. **FUNCTORIAL PEELING & TWO-SIDED NATURAL-LANGUAGE SEARCH:** Peel conservative wrappers into neighboring-field terminology and run concise natural-language paper-retrieval queries (ZERO Boolean `OR` bags, ZERO `Yes/No` truth questions!).
+3. For EVERY audited claim, populate `cycle_id` (exact numeric cycle or `carbon-<k>`), `status`, AND `recommended_novelty_verdict` (`KNOWN_BACKGROUND | TRIVIAL_REPACKAGING | PROVISIONAL_UNREAD | SHARPENS_PRIOR_ART | NONTRIVIAL_BRIDGE | GENUINELY_NEW`) — **Python deterministically syncs every novelty demotion across `{state_path}` §2, `{results_path}`, AND the kept note's `## Audit & Verification Footer` (`W4-13`)!**
+4. Append newly discovered papers as compact 1-line entries in `references/LITERATURE.md` (paywalled only under §1; portable relative links only).
 5. {WORKSPACE_TOOL_PATH_RULE} After calling `finish`, reply with ONE word (`Done.`).
 """
                 try:
@@ -5735,22 +8384,24 @@ TASK (fast & surgical — target <= 7 minutes!)
                         stage_timeout_sec=STAGE_TIMEOUT_PRIOR_ART_SEC,
                     )
                     merge_pdfs(prior_art_res.get("requested_pdfs", []))
+                    demoted_sync_cnt = sync_prior_art_demotions(prior_art_res.get("audited_claims") or [])
+                    if demoted_sync_cnt:
+                        wlog(f"Deterministic 3-file Prior-Art demotion sync updated {demoted_sync_cnt} location(s) (`W4-13`)")
+                    cur_last_prior_art_cycle = last_completed_cycle
+                    cur_pending_prior_art_notes = []
                     pa_ok, pa_git = git_commit_track_files(
-                        f"research({track_label}): prior-art audit state demotions & literature cache",
-                        references_only=True,
-                        allow_state_with_references=True,
+                        f"research({track_label}): delta prior-art audit 3-file demotion sync & literature cache",
+                        references_only=False,
                     )
                     if not pa_ok:
-                        log(f"Prior-Art git commit warning: {pa_git}")
+                        wlog(f"Prior-Art git commit warning: {pa_git}")
                     end_sha = get_git_head()
-                    log(
-                        f"Prior-Art Auditor classified {len(prior_art_res['audited_claims'])} claim(s)"
-                    )
+                    wlog(f"Prior-Art Auditor classified {len(prior_art_res['audited_claims'])} claim(s)")
                 except Exception as exc:
-                    log(f"Prior-Art Auditor skipped on error (continuing to brief): {exc}")
+                    wlog(f"Prior-Art Auditor skipped on error (continuing to brief): {exc}")
                     prior_art_res = None
 
-            # Final Phase: Session Synthesizer -> Editorial-Triage SESSION_BRIEF.md + IDEA_BACKLOG.md
+            # Final Phase: Pure Journal-Prose Session Synthesizer -> SESSION_BRIEF.md + IDEA_BACKLOG.md + LITERATURE §1 Sync
             phase(f"Final Synthesis: Editorial-Triage Session Brief ({track_label})")
             archived_brief_rel = f"{briefs_dir}/{session_stamp}_brief.md"
             track_hint = f" track: {track}" if track else ""
@@ -5760,30 +8411,44 @@ TASK (fast & surgical — target <= 7 minutes!)
             prior_art_block = (
                 json.dumps(prior_art_res, indent=2)
                 if prior_art_res
-                else "Not run (< 2 passes this session); apply functorial peeling and separate known background from genuine deltas candidly."
+                else "Not run (< 2 unaudited delta passes); apply functorial peeling and separate known background from genuine deltas candidly."
+            )
+            referee_audit_blk = ""
+            if Path(referee_audit_path).is_file():
+                try:
+                    referee_audit_blk = Path(referee_audit_path).read_text(encoding="utf-8", errors="replace")[:3500]
+                except Exception:
+                    referee_audit_blk = ""
+            charter_ref_note = (
+                f"\n⚠️ CHARTER REFUTATION ALERT: {cur_charter_refutation_alert}\n"
+                if cur_charter_refutation_alert
+                else ""
             )
 
             synth_prompt = f"""You are the **Session Synthesizer & Editorial Triage Lead** writing `{brief_path}` and updating `{backlog_path}` (`{track_label}`, primary foundation: `{primary_foundation}`).
-
+{charter_ref_note}
 SESSION METADATA
-- Date & time: {today} ({session_end_hm}) | Track: {track_label} | Strategy: {strategy} (ended active={active_strategy})
-- Brief path to write: `{brief_path}` *(DO NOT write `{archived_brief_rel}` — Python copies `{brief_path}` and adjusts relative link depth automatically!)*
+- Date & time: {today} ({session_end_hm}) | Track: {track_label} | Strategy: {strategy} (ended active={cur_active_strategy})
+- Brief path to write: `{brief_path}` *(DO NOT write `{archived_brief_rel}` — Python copies and adjusts relative links automatically!)*
 - Idea backlog path: `{backlog_path}`
 - Mode: {mode} -> {active_mode} | Original direction: {direction}
 - Stop reason: {stop_reason or "time_budget_reached"}
 - Starting SHA: {start_sha} | Pre-brief HEAD SHA: {end_sha}
-- Highest numeric cycle: {last_completed_cycle} ({cycles_done_this_session} verified passes this session, after Cycle {session_start_cycle_offset})
-- Carbon High escalations: {json.dumps(already_escalated_nodes)}
+- Highest numeric cycle: {last_completed_cycle} ({cycles_done_this_session} verified passes this session)
+- Carbon High escalations: {json.dumps(cur_already_escalated)}
 - Paywalled / Requested PDFs collected: {json.dumps(requested_pdfs)}
 
 {synth_bundle}
+
+INDEPENDENT SENIOR CAMPAIGN REFEREE AUDIT (`{referee_audit_path}` — EMBED CRITIQUE VERBATIM WITHOUT PROMOTIONAL SOFTENING!)
+{referee_audit_blk or "Not generated this session."}
 
 GIT DIFF STAT (`git diff --stat {start_sha}..HEAD{git_diff_scope}`)
 ```
 {diff_stat_block}
 ```
 
-ADVERSARIAL PRIOR-ART & WRAPPER-PEELING AUDIT (HONOR EVERY DEMOTION & SCOPE NOTE CANDIDLY!)
+ADVERSARIAL PRIOR-ART & WRAPPER-PEELING AUDIT (HONOR EVERY DEMOTION CANDIDLY!)
 {prior_art_block}
 
 SESSION HANDOFF / USER / CARBON CONTEXT
@@ -5798,27 +8463,28 @@ RECENT `RESULTS.tsv` TAIL
 {read_results_tail(10)}
 ```
 
-TASK 1 — WRITE A CONCISE, ARTIFACT-FIRST, EDITORIAL-TRIAGE `{brief_path}` (`<= ~1,100` WORDS & `<= 160` LINES!)
-1. Inspect `{backlog_path}` (if present) and targeted slices of key notes only as needed to quote exact main theorem/spine statements accurately. Do NOT read `{results_path}` or run `git`, and NEVER run shell byte/word-count loops.
-2. **HARD EXPOSITION, PORTABILITY & HONESTY RULES:**
-   - **Portable file-relative forward-slash links ONLY** (NEVER `file:///` or OS paths, NEVER raw `\\label{{}}` tags, NEVER call any `.tex` file "submission-ready" unless tagged `[HUMAN-VETTED]` in the Charter!).
-   - **Strict Rendered LaTeX (`$...$` / `$$...$$`) & KaTeX table hygiene:** Render ALL math in LaTeX (zero backticked math spans; inside Markdown table cells use `\\vert` / `\\lVert\\cdot\\rVert`, never bare `|`; expand acronyms on first use; zero promotional labels like *"flagship"*/*"capstone"* or coined Title-Case buzzwords).
-   - **Organize by *current mathematical state*, NOT cycle chronology:** Prune superseded versions, show the actual compact self-contained ("screenshottable") core definition/axiom spine/theorem statement in Section 1, and honor every Prior-Art Auditor demotion.
+TASK 1 — WRITE PURE, TAG-FREE HUMAN JOURNAL-PROSE `{brief_path}` (`<= ~1,100` WORDS & `<= 160` LINES!)
+1. Inspect `{backlog_path}` and targeted slices of key notes only as needed. Do NOT read `{results_path}`, do NOT run `git`, and NEVER run shell byte/word-count loops.
+2. **PURE HUMAN-FACING EXPOSITION & EPISTEMIC HUMILITY RULES (`U17`, `U18`, `W4-7`, Override `U35.1`):**
+   - **Portable file-relative forward-slash links ONLY** (NEVER `file:///` or OS paths, NEVER raw `\\label{{}}` tags, NEVER call any `.tex` file "submission-ready" unless tagged `[HUMAN-VETTED]`).
+   - **Tag-Free Journal Prose + Strict Rendered LaTeX (`$...$` / `$$...$$`):** Strip ALL internal harness bracket tags (`[OBJECT SWITCH]`, `[CHARTER-NATIVE]`, `[PROVED HERE]`) from `{brief_path}`! Zero backticked math spans; inside Markdown tables use `\\vert` / `\\lVert\\cdot\\rVert` (never bare `|`); expand acronyms on first use; attach `6-12` word inline recalls whenever re-introducing a project-defined symbol (`U17.2`).
+   - **BAN PREMATURE-CLOSURE RHETORIC (`W4-7`):** NEVER write *"locked"*, *"solid ground"*, *"essentially finished"*, *"closes Pillar X"*, *"paper-ready §2"*, *"flagship"*, or *"capstone"*! Explicitly distinguish what is **proved under current working axioms** from what is **still stipulated/provisional** or **coordinate-dependent** (`U18.3`).
 3. Required sections of `{brief_path}`:
    - **Header:** `{today} {session_end_hm}`, track `{track_label}`, strategy, mode, verified passes completed, Carbon escalations, `git diff {start_sha}..HEAD{git_diff_scope}`.
-   - **Executive Summary (3-5 short sentences, `<= 120` words, max 2-3 clean symbols):** **Sentence 1 MUST name central prior-art precursors (`Author Year`)** and what was already known; middle sentences state our verified mathematical state and non-circular framework role; final sentence gives a candid **Substance Verdict**.
-   - **1. Current Mathematical Spine:** Display the actual compact self-contained spine/statement/table (binding exact Charter-anchored ambient objects and inline `Author Year` provenance). Include an explicit **`What Survives Removing the Wrapper?`** paragraph whenever the session used elevated localic/topos/categorical wrappers (omit that duplicate paragraph on purely classical tracks where all results have `framework_role == "NOT_APPLICABLE"`).
-   - **2. Ranked 3-Tier Editorial Triage & Multi-Paper Scope Split (What to Build Around vs. Split Out vs. Cut):**
-     - First state explicitly in 1 sentence whether the track coheres as **one paper** or has branched into **`>= 2` distinct papers** (separating the **Primary Paper Spine** from results that belong in a **Companion / Sibling-Track Paper**).
-     - *Tier 1 — Core Primary-Paper Spine (lead with this):* Strongest non-circular theorems / unifying concepts (`[GENUINELY_NEW]` / `[NONTRIVIAL_BRIDGE]` / `[UNIFYING_CONCEPT]`).
-     - *Tier 2 — Supporting Lemmas & Sharpenings (with Scope Honesty):* Credible `[SHARPENS Author Year]`, extra-axiom (`CH`/`MA`), or constructive/low-regularity results.
-     - *Tier 3 — Companion-Paper Splits, 1-Paragraph Remarks, or Cuts:* Explicitly separate *(a) Companion / Sibling-Track Paper Splits* (solid standalone results outside Charter §1's primary paper story) from *(b) 1-Paragraph Remarks / Cuts* (decorative ports, smuggled-input artifacts, unconceptualized numerical certificates, retired formulations, or unrequested horizontal tangents).
-   - **3. Open Gaps, Sore Thumbs & Necessary-Condition Conjecture Pruning:** Exact missing implication/witness for open gaps, PLUS a quick **necessary condition** ruling out naive candidate counterexamples/extensions before the next session!
-   - **4. Paywalled / Requested PDFs (Drop into `references/`)** *(omit if empty; list genuinely paywalled sources only)*: Citation, DOI/URL, why needed.
-   - **5. Next Session Options (3 Ranked Single-Tension Leads) + Quick-Queue Line:** Each option poses **ONE** sharp question/witness pruned by Section 3's necessary condition (`mode: balanced/explore/deepen/unify | strategy: tournament/adaptive/standard`), ending with e.g. `Quick queue: /mp-day Option A{track_hint}`, `/mp-overnight Option A{track_hint}`, or `/mp-unify{track_hint}`.
+   - **Executive Summary (`3-5` short sentences, `<= 120` words, max `2-3` clean symbols):** Sentence 1 names central prior-art precursors (`Author Year`); middle sentences state our verified delta; final sentence gives a candid **Substance Verdict**.
+   - **Independent Referee Critique** *(if `{referee_audit_path}` exists, embed its `## Independent Referee Critique` block verbatim!)*.
+   - **1. Ground-Up Conceptual Picture & Active Working Spine (Provisional — Open to Falsification) (`U17`):**
+     - Open with an **Apples-to-Apples Same-Input Baseline** paragraph (`6-8` lines) holding the fixed operational/problem input identical between the strongest standard literature baseline and our model, naming the ONE structural shift.
+     - Display ONE self-contained boxed/numbered **`Central Definition` (`2-4` short clauses, zero dangling symbols; separate Representation Theorems out of the definition!)**, followed immediately by the **3-Line Classical / Degenerate-Limit Collapse Check** (naming which exact clause blocks trivial classical solutions) and a `What Survives Removing the Wrapper?` note (omitted if purely classical `NOT_APPLICABLE`).
+   - **2. Ranked 3-Tier Editorial Triage, Multi-Paper Scope Split & 4-Bucket Machinery Necessity Verdict (`U18`):**
+     - State in 1 sentence whether the track coheres as **one paper** or splits into **`>= 2` papers** (Primary Paper Spine vs. Companion Paper vs. Cuts/Remarks), and include a compact `4-6` line **Layer-by-Layer Machinery Necessity Verdict** (Quantitatively load-bearing / Structurally load-bearing / Standalone Representation Theorem only / Candidate for retirement).
+   - **3. Open Gaps, Necessary-Condition Pruning & Fragile Seams Checklist (`W4-7`):**
+     - List open gaps + a necessary condition pruning naive candidate extensions, followed by **`### Fragile Seams, Hidden Assumptions & Human Verification Checklist`** (`4-6` lines naming the `2-3` most fragile working assumptions + infinitary/cited steps NOT covered by Python scripts!).
+   - **4. Paywalled / Requested PDFs (Drop into `references/`)** *(omit if empty; genuinely paywalled non-arXiv sources only; also return these exact strings in `SYNTH_SCHEMA["requested_pdfs"]` so Python syncs them into `references/LITERATURE.md` §1!)*
+   - **5. Next Session Options (`3` Ranked Single-Tension Leads) + Quick-Queue Line** (e.g. `Quick queue: /mp-day Option A{track_hint}`, `/mp-overnight Option A{track_hint}`, `/mp-critique{track_hint}`, `/mp-spar{track_hint}`, `/mp-draft{track_hint}`).
 
 TASK 2 — UPDATE `{backlog_path}` (`<= ~1,200` WORDS — CURRENTLY {get_backlog_word_line_counts()[0]}w / {get_backlog_word_line_counts()[1]}L; NO SHELL `wc`/`Measure-Object`, NO `git`!)
-- Keep ~15 concise **single-tension** `[OPEN]` items (preserving `[HUMAN]` leads and unchosen Options `B`, `C`; never 3-part conjunctions); collapse `[DONE]`/`[DROPPED]` items to 1-line archive titles.
+- Keep ~15 concise single-tension `[OPEN]` items (preserving `[HUMAN]` leads and unchosen Options `B`, `C`); collapse `[DONE]`/`[DROPPED]` to 1-line archive titles.
 - {WORKSPACE_TOOL_PATH_RULE} After calling `finish`, reply with ONE word (`Done.`).
 """
 
@@ -5837,21 +8503,25 @@ TASK 2 — UPDATE `{backlog_path}` (`<= ~1,200` WORDS — CURRENTLY {get_backlog
                     shutil.copyfile(bp, abp)
                     sanitize_portable_links_in_md(abp, repo_root_resolved)
 
-                cleanup_tmp_checks(include_orphaned_drafts=True)
+                # Deterministic `SESSION_BRIEF.md` §4 -> `LITERATURE.md` §1 paywalled PDF sync (`W4-5.2`)
+                synced_pdfs = sync_session_brief_pdfs_to_literature(
+                    brief_path, list(requested_pdfs) + list(synth_res.get("requested_pdfs") or [])
+                )
+                if synced_pdfs:
+                    wlog(f"Synced {synced_pdfs} paywalled PDF request(s) from SESSION_BRIEF §4 into references/LITERATURE.md §1")
+
+                cleanup_tmp_checks(include_orphaned_drafts=True, clean_pycache_tmp=True)
                 git_ok, git_detail = git_commit_track_files(
                     f"research({track_label}): session brief {today}"
                 )
                 if not git_ok:
-                    log(f"Session brief git commit warning: {git_detail}")
+                    wlog(f"Session brief git commit warning: {git_detail}")
                 final_sha = get_git_head()
-                if should_auto_push():
-                    _, push_detail = git_push_safe()
-                else:
-                    push_detail = "disabled"
+                push_detail = git_push_safe()[1] if should_auto_push() else "disabled"
                 clear_session_state()
                 uncommitted_end = get_uncommitted_mp_files()
                 completed_hm = datetime.now().strftime("%H:%M")
-                log(
+                wlog(
                     f"Session complete at {completed_hm} | track={track_label} "
                     f"| sha={final_sha} | auto_push={push_detail}"
                 )
@@ -5863,51 +8533,42 @@ TASK 2 — UPDATE `{backlog_path}` (`<= ~1,200` WORDS — CURRENTLY {get_backlog
                             "completed_at": completed_hm,
                             "track": track_label,
                             "strategy": strategy,
-                            "active_strategy": active_strategy,
+                            "active_strategy": cur_active_strategy,
                             "highest_cycle": last_completed_cycle,
                             "cycles_completed_this_session": cycles_done_this_session,
                             "meta_checkpoints": len(meta_history),
                             "prior_art_audited": bool(prior_art_res),
-                            "prior_art_audit": prior_art_res,
                             "stop_reason": stop_reason or "time_budget_reached",
                             "start_sha": start_sha,
                             "end_sha": final_sha,
                             "commit_sha": final_sha,
                             "git_commit": git_detail,
-                            "uncommitted_mp_files": uncommitted_end,
+                            "uncommitted_mp_files": uncommitted_end[:6],
                             "auto_push": push_detail,
                             "kill_carbon_worker": carbon_worker_to_kill,
                             "brief_path": brief_path,
                             "archived_brief_path": archived_brief_rel,
+                            "referee_audit_path": referee_audit_path if Path(referee_audit_path).is_file() else "",
                             "backlog_path": backlog_path,
                             "headline": synth_res["headline"],
                             "substance_verdict": synth_res["substance_verdict"],
-                            "chat_update": last_chat_update,
-                            "carbon_escalations_count": synth_res[
-                                "carbon_escalations_count"
-                            ],
+                            "carbon_escalations_count": synth_res["carbon_escalations_count"],
                         },
-                        indent=2,
+                        ensure_ascii=False,
                     )
                 )
             except Exception as exc:
-                log(f"Synthesizer failed (preserving commits & prior-art audit): {exc}")
-                cleanup_tmp_checks(include_orphaned_drafts=True)
+                wlog(f"Synthesizer failed (preserving commits & prior-art audit): {exc}")
+                cleanup_tmp_checks(include_orphaned_drafts=True, clean_pycache_tmp=True)
                 fb_ok, fb_git = git_commit_track_files(
                     f"research({track_label}): preserve pre-brief state {today}"
                 )
                 final_sha = get_git_head()
-                if should_auto_push():
-                    _, push_detail = git_push_safe()
-                else:
-                    push_detail = "disabled"
+                push_detail = git_push_safe()[1] if should_auto_push() else "disabled"
                 retry_synth_dict = build_resume_args(
-                    carbon_budget_remaining,
-                    already_escalated_nodes,
-                    for_synthesize_only=True,
+                    cur_carbon_budget, cur_already_escalated, for_synthesize_only=True
                 )
                 save_session_state(retry_synth_dict)
-                uncommitted_err = get_uncommitted_mp_files()
                 print(
                     json.dumps(
                         {
@@ -5915,23 +8576,20 @@ TASK 2 — UPDATE `{backlog_path}` (`<= ~1,200` WORDS — CURRENTLY {get_backlog
                             "session_id": session_id,
                             "completed_at": datetime.now().strftime("%H:%M"),
                             "track": track_label,
-                            "strategy": strategy,
-                            "active_strategy": active_strategy,
                             "highest_cycle": last_completed_cycle,
-                            "cycles_completed_this_session": cycles_done_this_session,
-                            "stop_reason": stop_reason,
-                            "start_sha": start_sha,
-                            "end_sha": final_sha,
                             "commit_sha": final_sha,
                             "git_commit": fb_git,
-                            "uncommitted_mp_files": uncommitted_err,
                             "auto_push": push_detail,
                             "kill_carbon_worker": carbon_worker_to_kill,
-                            "prior_art_audit": prior_art_res,
-                            "retry_synthesize_args": retry_synth_dict,
-                            "error": str(exc),
+                            "thin_retry_synthesize_args": {
+                                "track": track,
+                                "session_id": session_id,
+                                "resume_session": True,
+                                "synthesize_only": True,
+                            },
+                            "error": str(exc)[:320],
                         },
-                        indent=2,
+                        ensure_ascii=False,
                     )
                 )
     finally:
@@ -5945,3 +8603,7 @@ TASK 2 — UPDATE `{backlog_path}` (`<= ~1,200` WORDS — CURRENTLY {get_backlog
                 lock_path.unlink(missing_ok=True)
             except Exception:
                 pass
+
+
+# === RUN_WORKFLOW ENTRYPOINT ===
+await _run_workflow_main()

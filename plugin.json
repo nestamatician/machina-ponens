@@ -1,13 +1,16 @@
 {
   "name": "machina-ponens",
   "displayName": "Machina Ponens",
-  "description": "Antigravity harness for conceptual pure-mathematics research (v0.4.9): single-theorem <27 KB split gates, 0-cycle horizontal-drift block, Foundational Spine Lock, discovery-first Python probing (+ checks/testbed.py), Hypothesis-Sharpness Triad, /mp-audit read-only .tex falsification, and Multi-Paper Split briefs.",
-  "version": "0.4.9",
+  "description": "Antigravity harness for conceptual pure-mathematics research (v0.5.0): mandatory track picker, thin-pointer 1-cycle continuation with rolling dynamic margins, strictly read-only Cold Referee + unconditional post-clamp footer, word/paragraph/footer-aware structure gates, upstream PI Critic contract diet, executable testbed.py gate, Cold Senior Campaign Referee (/mp-critique), export.arxiv.org verified .tex outliner, two-sided search_web guard, /mp-spar, and safe /mp-draft staging.",
+  "version": "0.5.0",
   "suggestedPrompts": [
     "/machina-ponens",
     "/mp-day",
     "/mp-overnight",
     "/mp-unify",
-    "/mp-audit"
+    "/mp-audit",
+    "/mp-critique",
+    "/mp-spar",
+    "/mp-draft"
   ]
 }

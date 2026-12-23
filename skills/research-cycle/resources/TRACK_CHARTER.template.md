@@ -12,16 +12,16 @@
 - **Primary foundation:** inherit *(inherits from `PROJECT_CHARTER.md`; override with `classical (ZFC)` or `constructive (IZF / elementary topos)` only when this track specifically differs)*.
 - **Canonical ambient object(s) & standing notation (paper-introduction style, rendered LaTeX):**
   - ...
-- **Concrete sanity-check & separating-witness prototypes for this strand:**
+- **Concrete sanity-check & separating-witness prototypes for this strand (mirror in `checks/testbed.py`):**
   - ...
 
 ## 3. Strand File Map (Protected `.tex` Files & Key Inputs)
-> All `.tex` files remain **READ-ONLY** during autonomous runs unless the user explicitly asks to edit or promote results (never label unvetted `.tex` drafts "submission-ready").
+> All `.tex` files remain **READ-ONLY** during autonomous runs (including `/mp-audit` and `/mp-critique`; `/mp-draft` writes strictly to `auto_notes/manuscript_staging/`). Tag every local `.tex` manuscript explicitly as **`[HUMAN-VETTED]`** or **`[UNVETTED DRAFT — AUDIT FROM SCRATCH]`** so startup auto-outlining (`references/notes/*_local_outline.md`) and `AUDIT_LEDGER.tsv` tracking activate cleanly.
 
-| Relative Path | Role | Where key definitions / results live |
-| :--- | :--- | :--- |
-| `../../../<path.tex>` | Protected manuscript/draft | Key sections / line ranges |
-| `../../../references/LITERATURE.md` | Shared compact literature index | Check `references/notes/*.md` & `.tex` outlines before web searches (`read_file` on raw `.pdf` only if `<= 2.5` MB & unindexed, caching a 15-line digest) |
+| Relative Path | Role | Verification Status (`[HUMAN-VETTED]` / `[UNVETTED DRAFT — AUDIT FROM SCRATCH]`) | Where key definitions / results live |
+| :--- | :--- | :--- | :--- |
+| `../../../<path.tex>` | Protected manuscript/draft | `[UNVETTED DRAFT — AUDIT FROM SCRATCH]` (Read-only) | Key sections / line ranges |
+| `../../../references/LITERATURE.md` | Shared compact literature index | Reference / cache | Check `references/notes/*_outline.md` & `references/arxiv_tex/*_flat.tex` slices before web searches |
 
 ## 4. Strand Boundaries, Spatiality Ceilings & Known Red Herrings
 - **Out of scope / forbidden primitives:** ...
@@ -33,3 +33,4 @@
 
 ## 6. Standing User Steers & Framing
 - *(Mid-run user taste rules, notation conventions, conceptual framings, and standing constraints for this track are appended here immediately so every fresh cycle and future chat inherits them on Turn 1.)*
+- *(Prefix architectural pivots or verified hypothesis updates with `[YYYY-MM-DD — SUPERSEDES]` so older conflicting steers collapse cleanly; optional note byte cap `Working note budget: <= 28 KB`.)*

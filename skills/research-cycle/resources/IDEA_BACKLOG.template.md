@@ -1,8 +1,8 @@
 # Idea Backlog (Deferred Single-Tension Leads & Research Options)
 
-> Auto-maintained by Step 0 (pre-run harvest of surviving `[HUMAN]` sparring leads), Round 1.5 PI Critic / Referee (`deferred_leads` set aside to keep every cycle note focused on **one** atomic mathematical question or theorem, `~14–22` KB), and the Session Synthesizer.
+> Auto-maintained by Step 0 (pre-run harvest of surviving `[HUMAN]` sparring leads), Round 1.5 PI Critic / Referee (`deferred_leads` set aside to keep every cycle note focused on **one** atomic mathematical question or theorem, `~14–22` KB, plus automatic archival of `closed_backlog_items`), and the Session Synthesizer.
 > **Budget:** Keep `<= ~1,200` words (~15 concise **single-tension** `[OPEN]` items — never 3-part `Question 1 / 2 / 3` bundles; collapse `[DONE]` / `[DROPPED]` items to 1-line archive titles). Use **portable file-relative forward-slash links** (never `file:///`).
-> Status tags: `[OPEN]` | `[IN-PROGRESS]` | `[DONE]` | `[DROPPED]` (add `[HUMAN]` for researcher-raised leads)
+> **Status tags:** `[OPEN]` | `[NEXT IN LADDER]` | `[HYPOTHESIS TO FALSIFY IN NEXT CYCLE]` | `[IN-PROGRESS]` | `[DONE]` | `[DROPPED]` (add `[HUMAN]` for researcher-raised leads; unprobed between-run conjectures are quarantined as `[HYPOTHESIS TO FALSIFY IN NEXT CYCLE]` rather than written into `TRACK_CHARTER.md` §6 as dogma!)
 
 ## Open Ideas
 
