@@ -9,13 +9,16 @@ rational LPs, Q(sqrt(2))). Accepts optional env var `MP_CONFIDENTIALITY_REGEX`
 for local private-vocabulary pre-commit leak scanning.
 """
 import ast
+import asyncio
 import contextlib
 from fractions import Fraction
+import io
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
+import symtable
 import sys
 import tempfile
 import time
@@ -119,6 +122,71 @@ class TestMachinaPonensInvariants(unittest.TestCase):
         self.assertLessEqual(len(pr_src.splitlines()), 430)
         self.assertLessEqual(len(ln_src.splitlines()), 180)
         self.assertEqual(self.wf["MP_VERSION"], "0.5.1")
+
+        # Compiler-grade symtable check: zero UnboundLocalError read-before-assign bugs across ALL functions!
+        prefix = wf_src.split(ENTRYPOINT_MARKER, 1)[0]
+        tree = ast.parse(prefix, filename=str(WORKFLOW_PATH))
+        st_root = symtable.symtable(prefix, str(WORKFLOW_PATH), "exec")
+        func_nodes = {
+            (n.name, n.lineno): n
+            for n in ast.walk(tree)
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+        }
+        unbound_bugs = []
+
+        def _audit_tbl(tbl) -> None:
+            if tbl.get_type() == "function":
+                node = func_nodes.get((tbl.get_name(), tbl.get_lineno()))
+                if node is not None:
+                    first_load = {}
+                    first_store = {}
+
+                    def _walk_own(n) -> None:
+                        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                            first_store.setdefault(n.name, n.lineno)
+                            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                                for d in n.decorator_list:
+                                    _walk_own(d)
+                                for d in n.args.defaults + [x for x in n.args.kw_defaults if x]:
+                                    _walk_own(d)
+                            return
+                        if isinstance(n, (ast.Lambda, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
+                            if not isinstance(n, ast.Lambda) and n.generators:
+                                _walk_own(n.generators[0].iter)
+                            return
+                        if isinstance(n, ast.ExceptHandler):
+                            if n.type:
+                                _walk_own(n.type)
+                            if n.name:
+                                first_store.setdefault(n.name, n.lineno)
+                            for b in n.body:
+                                _walk_own(b)
+                            return
+                        if isinstance(n, (ast.Import, ast.ImportFrom)):
+                            for a in n.names:
+                                first_store.setdefault(a.asname or a.name.split(".")[0], n.lineno)
+                            return
+                        if isinstance(n, ast.Name):
+                            if isinstance(n.ctx, ast.Load):
+                                first_load.setdefault(n.id, n.lineno)
+                            elif isinstance(n.ctx, ast.Store):
+                                first_store.setdefault(n.id, n.lineno)
+                        for ch in ast.iter_child_nodes(n):
+                            _walk_own(ch)
+
+                    for s in node.body:
+                        _walk_own(s)
+                    for sym in tbl.get_symbols():
+                        nm = sym.get_name()
+                        if sym.is_local() and not sym.is_parameter() and not sym.is_declared_global() and not sym.is_free():
+                            ld, st = first_load.get(nm), first_store.get(nm)
+                            if ld is not None and (st is None or ld < st):
+                                unbound_bugs.append(f"{tbl.get_name()} (L{tbl.get_lineno()}): '{nm}' loaded L{ld} before assigned L{st}")
+            for child in tbl.get_children():
+                _audit_tbl(child)
+
+        _audit_tbl(st_root)
+        self.assertEqual(unbound_bugs, [], f"UnboundLocalError scoping bugs detected: {unbound_bugs}")
 
     # 2. Unification counter, stop-word-safe retirement validation & 5-pass hard ceiling (W4-1, U4.1, U30.2, v0.5.1)
     def test_02_unification_counter_and_retirement_validation(self) -> None:
@@ -1325,6 +1393,77 @@ class TestMachinaPonensInvariants(unittest.TestCase):
             if ticket_pat.search(sk_txt):
                 leaked_codes.append(f"{sk.relative_to(REPO_ROOT)}: {ticket_pat.findall(sk_txt)}")
         self.assertEqual(leaked_codes, [], f"Internal changelog ticket codes leaked into prompts/skills: {leaked_codes}")
+
+        # Live runtime smoke test of `_run_workflow_main()` (0-LLM fast_wrap_up AND mocked standalone_critique!)
+        with self._sandbox(track="stone") as root:
+            tdir = root / "auto_notes" / "tracks" / "stone"
+            (tdir / "RESEARCH_STATE.md").write_text(
+                "# Research State\n## 1. Current\n### Active Working Spine (Provisional — Open to Falsification)\n"
+                "Stone duality spine.\n## 2. Core Paper Spine\n| Node | Status | Link | Takeaway |\n| :--- | :--- | :--- | :--- |\n"
+                "## 3. Core Theory Pillars (Provisional) & Open Frontiers\n1. Open frontier.\n",
+                encoding="utf-8",
+            )
+            orig_args = self.wf.get("args")
+            orig_agent = self.wf.get("agent")
+            try:
+                # Path A: 0-LLM fast_wrap_up executes full startup + lock + fast_wrap_up cleanly!
+                self.wf["args"] = {
+                    "track": "stone",
+                    "duration_minutes": 30,
+                    "synthesize_only": True,
+                    "fast_wrap_up": True,
+                }
+                buf_a = io.StringIO()
+                with contextlib.redirect_stdout(buf_a):
+                    asyncio.run(self.wf["_run_workflow_main"]())
+                out_a = json.loads(buf_a.getvalue().strip())
+                self.assertEqual(out_a["status"], "completed")
+                self.assertTrue(out_a["fast_wrap_up"])
+
+                # Path B: mocked standalone_critique executes startup + Senior Campaign Referee + REFEREE_AUDIT.md write!
+                class _MockAgent:
+                    def __init__(self, role: str = ""):
+                        self.conversation_id = None
+                    async def __call__(self, prompt: str, schema: dict):
+                        self.conversation_id = "mock-1"
+                        return {
+                            "jargon_free_textbook_decompilation": "Finite Boolean algebras match finite sets.",
+                            "campaign_verdict": "SOLID_TECHNICAL_PROGRESS",
+                            "manuscript_section_broken": "",
+                            "invalidated_notes": [],
+                            "axiom_independence_and_demotions": "All clauses independent.",
+                            "machinery_necessity_verdict": "GENUINELY_LOAD_BEARING",
+                            "fragile_seams_and_human_checklist": "Check infinite compactness.",
+                            "freeze_drift_basin": "",
+                            "reconcile_charter_hypothesis_refutation": "",
+                            "preempt_next_direction": "",
+                            "request_carbon_kind": "none",
+                            "carbon_brief": "",
+                            "stop_early": False,
+                            "independent_referee_critique": "Clean progress.",
+                        }
+
+                self.wf["agent"] = lambda role="": _MockAgent(role=role)
+                self.wf["args"] = {
+                    "track": "stone",
+                    "duration_minutes": 30,
+                    "standalone_critique": True,
+                    "carbon_budget_remaining": 0,
+                }
+                buf_b = io.StringIO()
+                with contextlib.redirect_stdout(buf_b):
+                    asyncio.run(self.wf["_run_workflow_main"]())
+                out_b = json.loads(buf_b.getvalue().strip())
+                self.assertEqual(out_b["status"], "completed")
+                self.assertEqual(out_b["mode"], "standalone_critique")
+                self.assertEqual(out_b["campaign_verdict"], "SOLID_TECHNICAL_PROGRESS")
+                self.assertTrue((tdir / "REFEREE_AUDIT.md").is_file())
+            finally:
+                self.wf["args"] = orig_args
+                if orig_agent is None:
+                    self.wf.pop("agent", None)
+                else:
+                    self.wf["agent"] = orig_agent
 
     # 14. Confidentiality Firewall scan across all tracked AND untracked repository files
     def test_14_confidentiality_firewall_scan(self) -> None:

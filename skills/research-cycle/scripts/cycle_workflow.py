@@ -6402,7 +6402,7 @@ ROTATING_METHOD_PRIORS = [
 
 async def _run_workflow_main() -> None:
     """Main Machina Ponens v0.5.1 workflow entrypoint executed by Antigravity `run_workflow`."""
-    global start_sha
+    global start_sha, fast_wrap_up
     _init_runtime_context(args)
 
     if cwd_guard_failed:
