@@ -10,10 +10,12 @@
 
 ## 2. Strand-Specific Conventions & Concrete Test Prototypes
 - **Primary foundation:** inherit *(inherits from `PROJECT_CHARTER.md`; override with `classical (ZFC)` or `constructive (IZF / elementary topos)` only when this track specifically differs)*.
+- **Spine archetype:** inherit *(inherits from `PROJECT_CHARTER.md`; set to `axiomatic_framework` when characterizing an axiom class via Objects/Morphisms/Products/Universal Property, OR `concrete_object_program` when studying one concrete object/functor without fabricated post-hoc axiom wrappers)*.
 - **Canonical ambient object(s) & standing notation (paper-introduction style, rendered LaTeX):**
   - ...
-- **Concrete sanity-check & separating-witness prototypes for this strand (mirror in `checks/testbed.py`):**
-  - ...
+- **Two-Sided Concrete Prototypes for this strand (mirror in `checks/testbed.py`, importing `stdlib_discovery_primitives` directly):**
+  - *Side A (Symmetry-broken non-degenerate inhabitants & false-positive traps):* classical baseline + non-Boolean/non-spatial/rank-$\ge 2$ inhabitant + false-positive trap (empty/$\mathbf{2}$/rank-1 toys do not count).
+  - *Side B (Morphisms, products & scaling checks against Finite-Example Collapse Fallacy):* test $p$-morphisms/naturality, binary/monoidal products (height jumps), and infinite scaling before declaring any structure collapsed.
 
 ## 3. Strand File Map (Protected `.tex` Files & Key Inputs)
 > All `.tex` files remain **READ-ONLY** during autonomous runs (including `/mp-audit` and `/mp-critique`; `/mp-draft` writes strictly to `auto_notes/manuscript_staging/`). Tag every local `.tex` manuscript explicitly as **`[HUMAN-VETTED]`** or **`[UNVETTED DRAFT — AUDIT FROM SCRATCH]`** so startup auto-outlining (`references/notes/*_local_outline.md`) and `AUDIT_LEDGER.tsv` tracking activate cleanly.
@@ -31,6 +33,6 @@
 - **Auto-push on session end:** inherit *(inherit from `PROJECT_CHARTER.md`, or explicitly override with `yes` / `no` for this track)*
 - **On low model quota:** inherit *(inherit from `PROJECT_CHARTER.md`, or explicitly override with `wrap_up` / `switch_model`)*
 
-## 6. Standing User Steers & Framing
-- *(Mid-run user taste rules, notation conventions, conceptual framings, and standing constraints for this track are appended here immediately so every fresh cycle and future chat inherits them on Turn 1.)*
-- *(Prefix architectural pivots or verified hypothesis updates with `[YYYY-MM-DD — SUPERSEDES]` so older conflicting steers collapse cleanly; optional note byte cap `Working note budget: <= 28 KB`.)*
+## 6. Standing User Steers & Framing (100% Human / `/mp-spar` Owned)
+- *(Mid-run user taste rules, notation conventions, conceptual framings, and standing constraints for this track are appended here immediately so every fresh cycle and future chat inherits them on Turn 1. Autonomous cycle agents NEVER mutate this section; autonomous hypothesis refutations are logged under `RESEARCH_STATE.md` §4.)*
+- *(Prefix architectural pivots or verified hypothesis updates with `[YYYY-MM-DD — SUPERSEDES]` so older conflicting steers collapse cleanly; optional note byte cap `Working note budget: <= 32 KB`.)*

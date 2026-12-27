@@ -1,7 +1,7 @@
 ---
 name: mp-audit
 description: >-
-  Quick-queue Machina Ponens v0.5.0 falsification-first manuscript audit preset:
+  Quick-queue Machina Ponens v0.5.1 falsification-first manuscript audit preset:
   1-2 passes (~2.5h default), Deepen/Tournament mode stress-testing unvetted
   working .tex drafts in Charter §3 line-by-line (backed by auto-indexed 24 KB
   local .tex outlines, Verbatim .tex Quote Gate, and AUDIT_LEDGER.tsv) against
@@ -12,7 +12,7 @@ description: >-
 
 # `/mp-audit` — Falsification-First Manuscript Audit Pass (2.5h | Deepen | Virtual-PI Tournament | Read-Only `.tex`)
 
-Read and execute `../research-cycle/SKILL.md` (`v0.5.0`) in **Mode A (Quick-Queue Launch — do NOT call `ask_question` EXCEPT for the mandatory `U29` Track Picker if `auto_notes/tracks/*` has `>= 1` track and none was named inline!)**, passing **`ScriptPath` FIRST** and explicit **`Cwd="<abs_repo_root>"`** to `run_workflow` with these defaults (overriding any item written after `/mp-audit`, e.g., `1 pass`, `4h`, `carbon: off`, `track: ...`, or a specific `.tex` file/section):
+Read and execute `../research-cycle/SKILL.md` (`v0.5.1`) in **Mode A (Quick-Queue Launch — do NOT call `ask_question` EXCEPT for the mandatory Track Picker if `auto_notes/tracks/*` has `>= 1` track and none was named inline!)**, passing **`ScriptPath` FIRST** and explicit **`Cwd="<abs_repo_root>"`** to `run_workflow` with these defaults (overriding any item written after `/mp-audit`, e.g., `1 pass`, `4h`, `carbon: off`, `track: ...`, or a specific `.tex` file/section):
 
 - `duration_minutes`: `150` (2.5 hours default — or `240` / custom if specified)
 - `mode`: `"deepen"`

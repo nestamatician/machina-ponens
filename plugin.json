@@ -1,8 +1,8 @@
 {
   "name": "machina-ponens",
   "displayName": "Machina Ponens",
-  "description": "Antigravity harness for conceptual pure-mathematics research (v0.5.0): mandatory track picker, thin-pointer 1-cycle continuation with rolling dynamic margins, strictly read-only Cold Referee + unconditional post-clamp footer, word/paragraph/footer-aware structure gates, upstream PI Critic contract diet, executable testbed.py gate, Cold Senior Campaign Referee (/mp-critique), export.arxiv.org verified .tex outliner, two-sided search_web guard, /mp-spar, and safe /mp-draft staging.",
-  "version": "0.5.0",
+  "description": "Antigravity harness for conceptual pure-mathematics research (v0.5.1): mandatory track picker, orthogonal Stage-1 Definition & Morphism Genesis, PI Critic cross-pollination & definition decompilation, 100% read-only Pure Mathematical Referee + Post-Verdict State Scribe split, deterministic cited prover-script & 5-tier foundation-lattice gates, thin-pointer 1-cycle continuation with 7-day active-clock quota-safe resume, Jargon-Free Textbook Decompilation & anti-clock-padding STOP_EARLY in Cold Senior Campaign Referee (/mp-critique), living CONCEPT_GUIDE.md §1 intuition surface, export.arxiv.org verified .tex outliner, /mp-spar, and single-theorem /mp-draft proof-snippet export.",
+  "version": "0.5.1",
   "suggestedPrompts": [
     "/machina-ponens",
     "/mp-day",
